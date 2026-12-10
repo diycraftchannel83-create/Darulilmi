@@ -291,7 +291,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
             </form>
           )}
 
-}
         </div>
       </div>
     </div>
