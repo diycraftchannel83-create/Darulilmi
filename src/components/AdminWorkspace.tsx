@@ -1553,7 +1553,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               />
                             ) : (
                               <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center text-[11px] font-bold shrink-0">
-                                {st.nama.slice(0, 2).toUpperCase()}
+                                {String(st.nama ?? 'M').trim().slice(0, 2).toUpperCase() || 'M'}
                               </div>
                             )}
                             <div>
