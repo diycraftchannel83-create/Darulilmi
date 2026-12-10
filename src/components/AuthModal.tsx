@@ -338,7 +338,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
               {status?.sampleAccountsReady && (
                 <div className="pt-3 border-t border-slate-200">
                   <p className="text-xs font-medium text-slate-500 mb-2">
-                    Isi cepat ID akun sampel:
+                    
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     <button
@@ -346,28 +346,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
                       onClick={() => setIdentifier('admin@stitdarulilmi.ac.id')}
                       className="px-2.5 py-1 text-xs rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-medium"
                     >
-                      Admin
+                      
                     </button>
                     <button
                       type="button"
                       onClick={() => setIdentifier('ahmad.fauzan@stitdarulilmi.ac.id')}
                       className="px-2.5 py-1 text-xs rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-medium"
                     >
-                      Dosen PA (Dr. Ahmad Fauzan)
+                      
                     </button>
                     <button
                       type="button"
                       onClick={() => setIdentifier('2023101001')}
                       className="px-2.5 py-1 text-xs rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-medium"
                     >
-                      Mahasiswa (Rizky)
+                      
                     </button>
                     <button
                       type="button"
                       onClick={() => setIdentifier('2023101002')}
                       className="px-2.5 py-1 text-xs rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-medium"
                     >
-                      Mahasiswa (Siti)
+                      
                     </button>
                   </div>
                 </div>
