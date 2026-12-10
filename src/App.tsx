@@ -140,20 +140,22 @@ export default function App() {
       apiFetch<{ resources: LibraryResource[] }>('/api/library'),
     ]);
 
-    setStudents(stuRes.students);
-    setLecturers(lecRes.lecturers);
-    setProdiList(prdRes.prodiList);
-    setClasses(clsRes.classes);
-    setCourses(crsRes.courses);
-    setKrsList(krsRes.krsList);
-    setGrades(grdRes.grades);
-    setPayments(payRes.payments);
-    setNotifications(ntfRes.notifications);
-    setLibraryResources(libRes.resources);
+    // Normalize API payloads before updating React state. A missing or malformed
+    // collection must never turn a dashboard list into undefined and crash rendering.
+    setStudents(Array.isArray(stuRes?.students) ? stuRes.students : []);
+    setLecturers(Array.isArray(lecRes?.lecturers) ? lecRes.lecturers : []);
+    setProdiList(Array.isArray(prdRes?.prodiList) ? prdRes.prodiList : []);
+    setClasses(Array.isArray(clsRes?.classes) ? clsRes.classes : []);
+    setCourses(Array.isArray(crsRes?.courses) ? crsRes.courses : []);
+    setKrsList(Array.isArray(krsRes?.krsList) ? krsRes.krsList : []);
+    setGrades(Array.isArray(grdRes?.grades) ? grdRes.grades : []);
+    setPayments(Array.isArray(payRes?.payments) ? payRes.payments : []);
+    setNotifications(Array.isArray(ntfRes?.notifications) ? ntfRes.notifications : []);
+    setLibraryResources(Array.isArray(libRes?.resources) ? libRes.resources : []);
 
     if (currentUser.role === 'admin' || currentUser.role === 'dosen') {
       const pmbRes = await apiFetch<{ applications: PmbApplication[] }>('/api/pmb');
-      setPmbApplications(pmbRes.applications);
+      setPmbApplications(Array.isArray(pmbRes?.applications) ? pmbRes.applications : []);
     }
 
     if (currentUser.role === 'admin') {
@@ -162,8 +164,8 @@ export default function App() {
         apiFetch<{ users: AuthUser[] }>('/api/users'),
         apiFetch<AcademicSummaryReport>('/api/reports/academic'),
       ]);
-      setArticles(artRes.articles);
-      setUsers(usrRes.users);
+      setArticles(Array.isArray(artRes?.articles) ? artRes.articles : []);
+      setUsers(Array.isArray(usrRes?.users) ? usrRes.users : []);
       setReport(repRes);
     }
   }, []);
