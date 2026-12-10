@@ -12,6 +12,7 @@ export interface CascadingAddress {
 
 export interface AuthUser {
   id: string;
+  username?: string;
   email: string;
   name: string;
   role: UserRole;
