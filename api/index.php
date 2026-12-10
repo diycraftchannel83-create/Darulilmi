@@ -90,13 +90,13 @@ if(isset($collections[$collectionPath])) {
      $password=(string)($b['password']??'');
      if($username===''||strlen($password)<6) out(['error'=>'Username wajib diisi dan password minimal 6 karakter.'],400);
      foreach(($d['users']??[]) as $existingUser) {
-       if(strtolower((string)($existingUser['username']??''))===$username) out(['error'=>'Username sudah digunakan akun lain.'],409);
-       if(strtolower((string)($existingUser['email']??''))===strtolower(trim((string)($b['email']??'')))) out(['error'=>'Email sudah digunakan akun lain.'],409);
+       if(strtolower((string)($existingUser['username']??''))===$username || strtolower((string)($existingUser['email']??''))===$username) out(['error'=>'Username sudah digunakan akun lain.'],409);
+       if(strtolower((string)($existingUser['email']??''))===strtolower(trim((string)($b['email']??''))) || strtolower((string)($existingUser['username']??''))===strtolower(trim((string)($b['email']??'')))) out(['error'=>'Email sudah digunakan akun lain.'],409);
      }
      $studentId=$item['id']; $userId=newId('usr-stu');
      $item['userId']=$userId;
      $d['users'][]=['id'=>$userId,'username'=>$username,'email'=>strtolower(trim((string)($b['email']??''))),'name'=>trim((string)($b['nama']??'')),'role'=>'mahasiswa','active'=>true,'linkedProfileId'=>$studentId,'createdAt'=>date(DATE_ATOM),'passwordHash'=>password_hash($password,PASSWORD_DEFAULT)];
-     unset($item['password']);
+     unset($item['password'],$item['username']);
    }
    if($key==='academicYears') { $item['semesters']=range(1,8); $item['isActive']=!empty($item['isActive']); if($item['isActive']) { foreach($items as &$existingYear) $existingYear['isActive']=false; unset($existingYear); $d['tahunAkademikAktif']=$item['tahunAkademik']??$d['tahunAkademikAktif']; } }
    if($key==='users') { if(empty($item['password'])||strlen((string)$item['password'])<6) out(['error'=>'Kata sandi minimal 6 karakter wajib diisi.'],400); $item['passwordHash']=password_hash($item['password'],PASSWORD_DEFAULT); unset($item['password']); if(empty($item['role']))$item['role']='mahasiswa'; if(!isset($item['active']))$item['active']=true; }
@@ -112,8 +112,8 @@ if(isset($collections[$collectionPath])) {
        if($username==='') $username=strtolower(trim((string)($b['nim']??$updated['nim']??'')));
        if($username==='') out(['error'=>'Username login wajib diisi.'],400);
        foreach(($d['users']??[]) as $userIndex=>$otherUser) if($userIndex!==$linkedUserIndex) {
-         if(strtolower((string)($otherUser['username']??''))===$username) out(['error'=>'Username sudah digunakan akun lain.'],409);
-         if(strtolower((string)($otherUser['email']??''))===strtolower(trim((string)($updated['email']??'')))) out(['error'=>'Email sudah digunakan akun lain.'],409);
+         if(strtolower((string)($otherUser['username']??''))===$username || strtolower((string)($otherUser['email']??''))===$username) out(['error'=>'Username sudah digunakan akun lain.'],409);
+         if(strtolower((string)($otherUser['email']??''))===strtolower(trim((string)($updated['email']??''))) || strtolower((string)($otherUser['username']??''))===strtolower(trim((string)($updated['email']??'')))) out(['error'=>'Email sudah digunakan akun lain.'],409);
        }
        if($linkedUserIndex===null && strlen($password)<6) out(['error'=>'Mahasiswa ini belum memiliki akun. Password minimal 6 karakter wajib dibuat.'],400);
        if($linkedUserIndex===null) {
