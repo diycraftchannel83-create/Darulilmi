@@ -27,13 +27,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onAuthenticated,
 }) => {
   const [status, setStatus] = useState<AuthStatus | null>(null);
-  const [mode, setMode] = useState<"login" | "bootstrap">("login");
+  const [mode, setMode] = useState<"login" | "bootstrap" | "recovery">("login");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   // Login fields
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [recoveryEmail, setRecoveryEmail] = useState("");
+  const [recoveryKey, setRecoveryKey] = useState("");
 
   // Bootstrap administrator fields
   const [adminName, setAdminName] = useState(
@@ -127,6 +129,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  const handleAdminRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      const res = await apiFetch<{
+        token: string;
+        user: AuthUser;
+        message: string;
+      }>("/api/auth/recover-admin", {
+        method: "POST",
+        body: JSON.stringify({
+          email: recoveryEmail.trim(),
+          recoveryKey: recoveryKey.trim(),
+        }),
+      });
+
+      onAuthenticated(res.token, res.user);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Pemulihan akun administrator gagal"
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
@@ -184,6 +216,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 Aktivasi Admin
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setMode("recovery");
+                setError("");
+              }}
+              className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                mode === "recovery"
+                  ? "bg-white text-emerald-900 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Pemulihan Admin
+            </button>
 
             <button
               type="button"
@@ -298,6 +345,53 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   ? "Mengaktifkan..."
                   : "Aktifkan & Masuk sebagai Admin"}
               </button>
+            </form>
+          )}
+
+          {/* One-time administrator recovery */}
+          {mode === "recovery" && (
+            <form onSubmit={handleAdminRecovery} className="space-y-4">
+              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950">
+                <div className="font-semibold">Pemulihan Darurat Administrator</div>
+                <p className="mt-1">
+                  Gunakan hanya jika akun admin tidak sengaja dinonaktifkan dan tidak ada admin lain yang dapat masuk.
+                  Kode ini hanya dapat digunakan satu kali dan hanya mengaktifkan kembali akun yang sudah ada.
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Email akun Administrator</label>
+                <input
+                  type="email"
+                  required
+                  autoComplete="username"
+                  value={recoveryEmail}
+                  onChange={(e) => setRecoveryEmail(e.target.value)}
+                  placeholder="Email admin yang dinonaktifkan"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Kode Pemulihan Darurat</label>
+                <input
+                  type="password"
+                  required
+                  autoComplete="off"
+                  value={recoveryKey}
+                  onChange={(e) => setRecoveryKey(e.target.value)}
+                  placeholder="Masukkan kode pemulihan"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 px-4 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition-colors disabled:opacity-60"
+              >
+                {loading ? "Memulihkan..." : "Aktifkan Kembali Admin"}
+              </button>
+              <p className="text-[11px] text-slate-500">
+                Setelah berhasil, Anda akan langsung masuk sebagai administrator. Kata sandi lama tetap berlaku.
+              </p>
             </form>
           )}
 
