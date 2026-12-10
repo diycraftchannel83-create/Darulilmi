@@ -1,0 +1,481 @@
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import writeXlsxFile, { type Row } from 'write-excel-file/browser';
+import type {
+  AcademicSummaryReport,
+  GradeRecord,
+  PmbApplication,
+  Student,
+  TuitionPayment,
+} from '../types/siakad';
+import { formatRupiah, getPredikatIpk } from './academicLogic';
+
+const CAMPUS_LOGO_URL = '/assets/aistudio/new_Logo_1280cc2a.png';
+let cachedLogoDataUrl: string | null = null;
+
+async function getCampusLogoDataUrl(): Promise<string | null> {
+  if (cachedLogoDataUrl) return cachedLogoDataUrl;
+  try {
+    const res = await fetch(CAMPUS_LOGO_URL);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const dataUrl = await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () =>
+        resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+    if (dataUrl) cachedLogoDataUrl = dataUrl;
+    return dataUrl;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Menggambar Kop Surat Resmi STIT Darul Ilmi Tasikmalaya disertai Logo Kampus
+ * Mengembalikan koordinat Y awal konten di bawah garis Kop Surat.
+ */
+async function drawCampusKopSurat(doc: jsPDF): Promise<number> {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 14;
+  const logoSize = pageWidth > 220 ? 22 : pageWidth < 160 ? 15 : 20;
+  const logoX = marginX;
+  const logoY = 10;
+
+  const logoDataUrl = await getCampusLogoDataUrl();
+  if (logoDataUrl) {
+    try {
+      doc.addImage(logoDataUrl, 'PNG', logoX, logoY, logoSize, logoSize);
+    } catch {
+      // Abaikan jika gagal decode image di jsPDF
+    }
+  }
+
+  const textCenterX = (pageWidth + logoX + logoSize) / 2;
+  const isSmallPage = pageWidth < 170;
+
+  doc.setTextColor(6, 78, 59); // #064E3B hijau tua kampus
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(isSmallPage ? 8.5 : 11);
+  doc.text('SEKOLAH TINGGI ILMU TARBIYAH', textCenterX, isSmallPage ? 13.5 : 14.5, {
+    align: 'center',
+  });
+
+  doc.setTextColor(4, 120, 87); // #047857 hijau utama
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(isSmallPage ? 11 : 14.5);
+  doc.text('STIT  DARUL ILMI TASIKMALAYA', textCenterX, isSmallPage ? 18.5 : 20.5, {
+    align: 'center',
+  });
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(isSmallPage ? 7 : 9);
+  doc.text(
+    'SK Menteri Agama Republik Indonesia No. 536 Tahun 2026',
+    textCenterX,
+    isSmallPage ? 23 : 25.8,
+    { align: 'center' }
+  );
+  doc.setFontSize(isSmallPage ? 6.5 : 8.5);
+  doc.text(
+    'Alamat: Jl. Cirahayu Sindangraja Jamanis Tasikmalaya Jawa Barat 46175',
+    textCenterX,
+    isSmallPage ? 26.8 : 30.2,
+    { align: 'center' }
+  );
+
+  const lineY = isSmallPage ? 30 : 34;
+  // Garis Kop Surat Ganda (Hijau Kampus + Emas Halus)
+  doc.setDrawColor(4, 120, 87);
+  doc.setLineWidth(0.9);
+  doc.line(marginX, lineY, pageWidth - marginX, lineY);
+
+  doc.setDrawColor(234, 179, 8);
+  doc.setLineWidth(0.35);
+  doc.line(marginX, lineY + 1.2, pageWidth - marginX, lineY + 1.2);
+
+  doc.setTextColor(15, 23, 42);
+  return lineY + 7;
+}
+
+export async function exportAcademicReportPdf(report: AcademicSummaryReport): Promise<void> {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const startContentY = await drawCampusKopSurat(doc);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11.5);
+  doc.text(
+    `LAPORAN REKAPITULASI AKADEMIK & KEUANGAN UKT — TAHUN AKADEMIK ${report.tahunAkademikAktif}`,
+    14,
+    startContentY
+  );
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(100);
+  doc.text(
+    `Dicetak pada: ${new Date(report.generatedAt).toLocaleString('id-ID')}`,
+    14,
+    startContentY + 5
+  );
+  doc.setTextColor(15, 23, 42);
+
+  autoTable(doc, {
+    startY: startContentY + 9,
+    head: [
+      [
+        'Total Mahasiswa',
+        'Total Dosen',
+        'Mata Kuliah',
+        'Rata-rata IPK',
+        'KRS Disetujui',
+        'KRS Menunggu PA',
+        'UKT Terbayar',
+      ],
+    ],
+    body: [
+      [
+        String(report.overview.totalMahasiswa),
+        String(report.overview.totalDosen),
+        String(report.overview.totalMataKuliah),
+        report.overview.rataRataIpk.toFixed(2),
+        String(report.overview.krsDisetujui),
+        String(report.overview.krsMenunggu),
+        `${formatRupiah(report.overview.uktTerbayarNominal)} / ${formatRupiah(
+          report.overview.uktTotalNominal
+        )}`,
+      ],
+    ],
+    theme: 'grid',
+    headStyles: { fillColor: [4, 120, 87], textColor: 255, fontSize: 8.5 },
+    bodyStyles: { fontSize: 8.5 },
+  });
+
+  const afterOverviewY =
+    (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 70;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.text('Ringkasan Per Program Studi', 14, afterOverviewY + 8);
+
+  autoTable(doc, {
+    startY: afterOverviewY + 11,
+    head: [['Program Studi', 'Jumlah Mahasiswa', 'Rata-rata IPK', 'Rata-rata SKS', 'Kelunasan UKT']],
+    body: report.prodiBreakdown.map((p) => [
+      p.prodi,
+      String(p.jumlahMahasiswa),
+      p.rataIpk.toFixed(2),
+      p.rataSks.toFixed(1),
+      `${p.persentaseLunasUkt}%`,
+    ]),
+    theme: 'striped',
+    headStyles: { fillColor: [6, 78, 59], textColor: 255, fontSize: 8.5 },
+    bodyStyles: { fontSize: 8.5 },
+  });
+
+  const afterProdiY =
+    (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 110;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.text('Rekapitulasi Akademik Mahasiswa', 14, afterProdiY + 8);
+
+  autoTable(doc, {
+    startY: afterProdiY + 11,
+    head: [
+      [
+        'NIM',
+        'Nama Mahasiswa',
+        'Program Studi',
+        'Smt',
+        'IPS Lalu',
+        'IPK',
+        'SKS KRS / Maks',
+        'Status KRS',
+        'Status UKT',
+        'Dosen PA',
+      ],
+    ],
+    body: report.studentDetails.map((s) => [
+      s.nim,
+      s.nama,
+      s.prodi,
+      String(s.semesterAktif),
+      s.ipsSebelumnya.toFixed(2),
+      s.ipkKumulatif.toFixed(2),
+      `${s.sksDiambil} / ${s.maxSks}`,
+      s.statusKrs,
+      s.statusUkt,
+      s.dosenPaNama,
+    ]),
+    theme: 'grid',
+    headStyles: { fillColor: [4, 120, 87], textColor: 255, fontSize: 8 },
+    bodyStyles: { fontSize: 8 },
+  });
+
+  doc.save(
+    `Rekapitulasi_Akademik_STIT_Darul_Ilmi_${new Date().toISOString().slice(0, 10)}.pdf`
+  );
+}
+
+export async function exportAcademicReportExcel(report: AcademicSummaryReport): Promise<void> {
+  const kopRow1: Row = [
+    {
+      value: 'SEKOLAH TINGGI ILMU TARBIYAH - STIT  DARUL ILMI TASIKMALAYA',
+      fontWeight: 'bold',
+      backgroundColor: '#064E3B',
+      textColor: '#FFFFFF',
+    },
+    { value: '', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: '', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: '', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: '', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+  ];
+  const kopRow2: Row = [
+    {
+      value:
+        'SK Menteri Agama Republik Indonesia No. 536 Tahun 2026 | Alamat: Jl. Cirahayu Sindangraja Jamanis Tasikmalaya Jawa Barat 46175',
+      fontWeight: 'bold',
+      textColor: '#047857',
+    },
+    { value: '' },
+    { value: '' },
+    { value: '' },
+    { value: '' },
+  ];
+
+  const prodiHeaders: Row = [
+    { value: 'Program Studi', fontWeight: 'bold', backgroundColor: '#047857', textColor: '#FFFFFF' },
+    { value: 'Jumlah Mahasiswa', fontWeight: 'bold', backgroundColor: '#047857', textColor: '#FFFFFF' },
+    { value: 'Rata-rata IPK', fontWeight: 'bold', backgroundColor: '#047857', textColor: '#FFFFFF' },
+    { value: 'Rata-rata SKS', fontWeight: 'bold', backgroundColor: '#047857', textColor: '#FFFFFF' },
+    { value: 'Kelunasan UKT (%)', fontWeight: 'bold', backgroundColor: '#047857', textColor: '#FFFFFF' },
+  ];
+
+  const prodiRows: Row[] = report.prodiBreakdown.map((p) => [
+    { type: String, value: p.prodi },
+    { type: Number, value: p.jumlahMahasiswa },
+    { type: Number, value: p.rataIpk },
+    { type: Number, value: p.rataSks },
+    { type: Number, value: p.persentaseLunasUkt },
+  ]);
+
+  const studentHeaders: Row = [
+    { value: 'NIM', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'Nama Mahasiswa', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'Program Studi', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'Semester', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'IPS Lalu', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'IPK Kumulatif', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'SKS Lulus', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'SKS Diambil', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'Maks SKS', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'Status KRS', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'Status UKT', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'Dosen PA', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+    { value: 'Kota/Kabupaten Asal', fontWeight: 'bold', backgroundColor: '#064E3B', textColor: '#FFFFFF' },
+  ];
+
+  const studentRows: Row[] = report.studentDetails.map((s) => [
+    { type: String, value: s.nim },
+    { type: String, value: s.nama },
+    { type: String, value: s.prodi },
+    { type: Number, value: s.semesterAktif },
+    { type: Number, value: s.ipsSebelumnya },
+    { type: Number, value: s.ipkKumulatif },
+    { type: Number, value: s.totalSksLulus },
+    { type: Number, value: s.sksDiambil },
+    { type: Number, value: s.maxSks },
+    { type: String, value: s.statusKrs },
+    { type: String, value: s.statusUkt },
+    { type: String, value: s.dosenPaNama },
+    { type: String, value: s.kotaAsal },
+  ]);
+
+  await writeXlsxFile([
+    {
+      sheet: 'Ringkasan Prodi',
+      data: [kopRow1, kopRow2, prodiHeaders, ...prodiRows],
+      columns: [
+        { width: 38 },
+        { width: 18 },
+        { width: 16 },
+        { width: 16 },
+        { width: 18 },
+      ],
+    },
+    {
+      sheet: 'Rekapitulasi Mahasiswa',
+      data: [studentHeaders, ...studentRows],
+      columns: [
+        { width: 16 },
+        { width: 24 },
+        { width: 34 },
+        { width: 10 },
+        { width: 12 },
+        { width: 14 },
+        { width: 12 },
+        { width: 12 },
+        { width: 12 },
+        { width: 16 },
+        { width: 16 },
+        { width: 28 },
+        { width: 26 },
+      ],
+    },
+  ]).toFile(
+    `Rekapitulasi_Akademik_STIT_Darul_Ilmi_${new Date().toISOString().slice(0, 10)}.xlsx`
+  );
+}
+
+export async function exportTranscriptPdf(
+  student: Student,
+  grades: GradeRecord[]
+): Promise<void> {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const startY = await drawCampusKopSurat(doc);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11.5);
+  doc.text('TRANSKRIP NILAI AKADEMIK SEMENTARA', 105, startY, { align: 'center' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.text(`Nama Mahasiswa : ${student.nama}`, 14, startY + 9);
+  doc.text(`NIM            : ${student.nim}`, 14, startY + 14);
+  doc.text(`Program Studi  : ${student.prodi}`, 14, startY + 19);
+  doc.text(`Semester Aktif : ${student.semesterAktif}`, 122, startY + 9);
+  doc.text(`IPK Kumulatif  : ${student.ipkKumulatif.toFixed(2)}`, 122, startY + 14);
+  doc.text(`Predikat       : ${getPredikatIpk(student.ipkKumulatif)}`, 122, startY + 19);
+
+  const publishedGrades = grades
+    .filter((g) => g.published)
+    .sort((a, b) => a.semester - b.semester);
+
+  autoTable(doc, {
+    startY: startY + 25,
+    head: [['Smt', 'Kode MK', 'Mata Kuliah', 'SKS', 'Nilai Akhir', 'Huruf', 'Mutu (KxN)']],
+    body: publishedGrades.map((g) => [
+      String(g.semester),
+      g.courseCode,
+      g.courseName,
+      String(g.sks),
+      g.nilaiAkhir.toFixed(1),
+      g.nilaiHuruf,
+      (g.bobotMutu * g.sks).toFixed(2),
+    ]),
+    theme: 'grid',
+    headStyles: { fillColor: [4, 120, 87], textColor: 255, fontSize: 8.5 },
+    bodyStyles: { fontSize: 8.5 },
+  });
+
+  const finalY =
+    (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 180;
+  doc.setFontSize(8.5);
+  doc.text(
+    `Tasikmalaya, ${new Date().toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })}`,
+    135,
+    finalY + 14
+  );
+  doc.setFont('helvetica', 'bold');
+  doc.text('Bagian Akademik STIT Darul Ilmi Tasikmalaya', 135, finalY + 19);
+
+  doc.save(`Transkrip_${student.nim}_${student.nama.replace(/\s+/g, '_')}.pdf`);
+}
+
+export async function exportReceiptPdf(payment: TuitionPayment): Promise<void> {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' });
+  const startY = await drawCampusKopSurat(doc);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('KUITANSI PEMBAYARAN UKT RESMI', 74, startY, { align: 'center' });
+
+  autoTable(doc, {
+    startY: startY + 6,
+    body: [
+      ['No. Referensi', payment.referensiBayar || payment.id],
+      ['NIM', payment.nim],
+      ['Nama Mahasiswa', payment.studentName],
+      ['Program Studi', payment.prodi],
+      ['Tahun Akademik', `${payment.tahunAkademik} (Semester ${payment.semester})`],
+      ['Komponen Tagihan', payment.komponen],
+      ['Nominal Dibayar', formatRupiah(payment.nominal)],
+      ['Metode Pembayaran', payment.metode || '-'],
+      ['Virtual Account', payment.virtualAccount],
+      ['Status', payment.status === 'lunas' ? 'LUNAS TERVERIFIKASI' : 'BELUM LUNAS'],
+      [
+        'Waktu Pembayaran',
+        payment.paidAt ? new Date(payment.paidAt).toLocaleString('id-ID') : '-',
+      ],
+    ],
+    theme: 'grid',
+    styles: { fontSize: 8.5 },
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 42, fillColor: [236, 253, 245] } },
+  });
+
+  doc.save(`Kuitansi_UKT_${payment.nim}_Smt${payment.semester}.pdf`);
+}
+
+export async function exportPmbApplicantPdf(app: PmbApplication): Promise<void> {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const startY = await drawCampusKopSurat(doc);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11.5);
+  doc.text('FORMULIR PENDAFTARAN CALON MAHASISWA BARU (PMB)', 105, startY, {
+    align: 'center',
+  });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.text(
+    `No. Pendaftaran: ${app.noPendaftaran}  |  Status Seleksi: ${app.statusSeleksi.toUpperCase()}`,
+    105,
+    startY + 5.5,
+    { align: 'center' }
+  );
+
+  const alamatLengkap = `${app.alamat.alamatJalan}${app.alamat.rtRw ? ` RT/RW ${app.alamat.rtRw}` : ''}, Desa/Kel. ${app.alamat.kelurahanDesa}, Kec. ${app.alamat.kecamatan}, ${app.alamat.kabupatenKota}, Prov. ${app.alamat.provinsi} ${app.alamat.kodePos}`;
+
+  autoTable(doc, {
+    startY: startY + 10,
+    head: [['Bagian / Field Isian', 'Keterangan Data Calon Mahasiswa']],
+    body: [
+      ['Nama Lengkap', app.nama],
+      ['Jenis Kelamin', app.jenisKelamin],
+      ['Tempat, Tanggal Lahir', `${app.tempatLahir}, ${app.tanggalLahir}`],
+      ['Agama', app.agama],
+      ['Nomor HP / WA', app.telepon],
+      ['Email', app.email],
+      ['Alamat Rumah', `${app.alamat.alamatJalan} ${app.alamat.rtRw ? `RT/RW ${app.alamat.rtRw}` : ''}`],
+      ['Desa / Kelurahan', app.alamat.kelurahanDesa],
+      ['Kecamatan', app.alamat.kecamatan],
+      ['Kabupaten / Kota', app.alamat.kabupatenKota],
+      ['Provinsi', app.alamat.provinsi],
+      ['Kode Pos', app.alamat.kodePos],
+      ['Alamat Lengkap', alamatLengkap],
+      ['Identitas Orang Tua (Nama Ayah)', app.namaAyah],
+      ['Alamat Ayah', app.alamatAyah],
+      ['Pekerjaan Orang Tua', app.pekerjaanOrtu],
+      ['Nama Ibu', app.namaIbu],
+      ['Alamat Ibu (Alamat 2)', app.alamatIbu],
+      ['Asal Sekolah SLTA/Sederajat', app.asalSekolah],
+      ['Alamat Sekolah', app.alamatSekolah],
+      ['Asal Jurusan', app.asalJurusan],
+      ['Tahun Kelulusan', app.tahunKelulusan],
+      ['Pilihan Program Studi', app.prodi],
+    ],
+    theme: 'grid',
+    headStyles: { fillColor: [4, 120, 87], textColor: 255, fontSize: 9 },
+    bodyStyles: { fontSize: 8.5 },
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 60 } },
+  });
+
+  doc.save(`Formulir_PMB_${app.noPendaftaran}_${app.nama.replace(/\s+/g, '_')}.pdf`);
+}
