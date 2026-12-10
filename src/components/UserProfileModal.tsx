@@ -54,7 +54,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     return (
       <div
         className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-        onClick={onClose}
+        role="presentation"
       >
         <div
           onClick={(e) => e.stopPropagation()}
