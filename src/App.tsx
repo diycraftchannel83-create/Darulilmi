@@ -174,6 +174,24 @@ export default function App() {
     loadFrontpage();
   }, [loadFrontpage]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const restoreSession = async () => {
+      if (!getAuthToken()) return;
+      try {
+        const result = await apiFetch<{ user: AuthUser }>('/api/auth/me');
+        if (cancelled || !result?.user) return;
+        setUser(result.user);
+        await loadDashboardData(result.user);
+        if (!cancelled) setViewMode('dashboard');
+      } catch {
+        if (!cancelled) setAuthToken(null);
+      }
+    };
+    restoreSession();
+    return () => { cancelled = true; };
+  }, [loadDashboardData]);
+
   // Polling fallback for shared hosting without WebSocket support.
   // Notifications are checked periodically; dashboard data refreshes when a new notice arrives.
   useEffect(() => {
