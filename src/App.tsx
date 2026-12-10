@@ -14,7 +14,6 @@ import {
   Shield,
   UserCheck,
   UserPlus,
-  Users,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AdminWorkspace, type AdminTab } from './components/AdminWorkspace';
@@ -310,7 +309,6 @@ export default function App() {
     { id: 'validasi_krs', label: 'Validasi KRS PA', icon: <CheckSquare className="w-4 h-4" /> },
     { id: 'input_nilai', label: 'Input Nilai Online', icon: <PenLine className="w-4 h-4" /> },
     { id: 'jadwal', label: 'Jadwal Mengajar', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'data_mahasiswa', label: 'Data Mahasiswa', icon: <Users className="w-4 h-4" /> },
     { id: 'perpustakaan', label: 'Perpustakaan Online', icon: <BookMarked className="w-4 h-4" /> },
     { id: 'pmb', label: 'Data Pendaftar PMB', icon: <UserPlus className="w-4 h-4" /> },
     { id: 'profil', label: 'Biodata & Pendidikan', icon: <UserCheck className="w-4 h-4" /> },

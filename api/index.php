@@ -154,31 +154,8 @@ if(isset($collections[$collectionPath])) {
  if($method==='GET') {
    if($key==='prodiList') $items=array_values(array_filter($items,fn($x)=>isAvailableProdi($x['nama']??'')));
    if($key==='students' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===($u['linkedProfileId']??'')));
-   if(($u['role']??'')==='dosen') {
-     $lecturerId=(string)($u['linkedProfileId']??'');
-     $assignedCourseIds=[];
-     foreach(($d['courses']??[]) as $course) if(is_array($course)&&($course['dosenId']??'')===$lecturerId) $assignedCourseIds[(string)($course['id']??'')]=true;
-     if($key==='courses') $items=array_values(array_filter($items,fn($x)=>isset($assignedCourseIds[(string)($x['id']??'')])));
-     if($key==='lecturers') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===$lecturerId));
-     if($key==='students') {
-       $visibleStudentIds=[];
-       foreach(($d['students']??[]) as $student) if(is_array($student)&&($student['dosenPaId']??'')===$lecturerId) $visibleStudentIds[(string)($student['id']??'')]=true;
-       foreach(($d['krs']??[]) as $krs) if(is_array($krs)) {
-         $hasAssignedCourse=false;
-         foreach(($krs['courseIds']??[]) as $courseId) if(isset($assignedCourseIds[(string)$courseId])) { $hasAssignedCourse=true; break; }
-         if($hasAssignedCourse && !empty($krs['studentId'])) $visibleStudentIds[(string)$krs['studentId']]=true;
-       }
-       foreach(($d['grades']??[]) as $grade) if(is_array($grade)&&isset($assignedCourseIds[(string)($grade['courseId']??'')])&&!empty($grade['studentId'])) $visibleStudentIds[(string)$grade['studentId']]=true;
-       $items=array_values(array_filter($items,fn($x)=>isset($visibleStudentIds[(string)($x['id']??'')])));
-     }
-     if($key==='krs') $items=array_values(array_filter($items,static function($x) use ($lecturerId,$assignedCourseIds) {
-       if(($x['dosenPaId']??'')===$lecturerId) return true;
-       foreach(($x['courseIds']??[]) as $courseId) if(isset($assignedCourseIds[(string)$courseId])) return true;
-       return false;
-     }));
-     if($key==='grades') $items=array_values(array_filter($items,fn($x)=>isset($assignedCourseIds[(string)($x['courseId']??'')])));
-   }
-   if($key==='krs' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??'')));
+   if($key==='lecturers' && ($u['role']??'')==='dosen') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===($u['linkedProfileId']??'')));
+   if($key==='krs') { if(($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??''))); elseif(($u['role']??'')==='dosen') $items=array_values(array_filter($items,fn($x)=>($x['dosenPaId']??'')===($u['linkedProfileId']??''))); }
    if($key==='grades' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??'')));
    if($key==='payments' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??'')));
    if($key==='users') $items=array_map('safeUser',$items);
