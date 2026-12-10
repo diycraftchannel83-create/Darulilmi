@@ -205,7 +205,7 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
                   />
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-emerald-950/90 via-emerald-950/45 to-transparent p-6">
                     <p className="text-xs font-medium text-emerald-200">
-                      Kampus Tarbiyah Purbaratu · Kota Tasikmalaya
+                      Kampus Resmi di Kecamatan Jamanis dan Terdaftar di PDDIKTI
                     </p>
                     <p className="mt-1 text-base font-semibold text-white">
                       {featuredArticle
