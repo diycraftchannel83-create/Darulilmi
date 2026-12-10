@@ -47,7 +47,7 @@ import {
 } from './AdminAcademicMasterPanels';
 import { CascadingAddressInput } from './CascadingAddressInput';
 import { OnlineLibraryPanel } from './OnlineLibraryPanel';
-import { PhotoUploadField } from './PhotoUploadField';
+import { PhotoUploadField, processArticleCoverFile } from './PhotoUploadField';
 import { PmbViewerPanel } from './PmbViewerPanel';
 import { RichTextEditor } from './RichTextEditor';
 
@@ -178,6 +178,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     useState<FrontpageArticle['kategori']>('Akademik');
   const [artRingkasan, setArtRingkasan] = useState('');
   const [artCover, setArtCover] = useState(COVER_PRESETS[0].url);
+  const [artCoverError, setArtCoverError] = useState('');
+  const [artCoverProcessing, setArtCoverProcessing] = useState(false);
   const [artStatus, setArtStatus] = useState<FrontpageArticle['status']>('published');
   const [artFeatured, setArtFeatured] = useState(false);
   const [artHtml, setArtHtml] = useState('<p>Tulis isi berita kampus di sini...</p>');
@@ -311,6 +313,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     setArtKategori('Akademik');
     setArtRingkasan('');
     setArtCover(COVER_PRESETS[0].url);
+    setArtCoverError('');
     setArtStatus('published');
     setArtFeatured(false);
     setArtHtml('<p>Tulis artikel berita atau pengumuman kampus dengan format kaya di sini...</p>');
@@ -324,11 +327,28 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     setArtKategori(a.kategori);
     setArtRingkasan(a.ringkasan);
     setArtCover(a.coverImage);
+    setArtCoverError('');
     setArtStatus(a.status);
     setArtFeatured(a.featured);
     setArtHtml(a.kontenHtml);
     setArticleFormOpen(true);
     setCmsFeedback('');
+  };
+
+  const handleArticleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setArtCoverError('');
+    setArtCoverProcessing(true);
+    try {
+      const optimizedCover = await processArticleCoverFile(file);
+      setArtCover(optimizedCover);
+    } catch (err) {
+      setArtCoverError(err instanceof Error ? err.message : 'Gagal memproses foto sampul.');
+    } finally {
+      setArtCoverProcessing(false);
+    }
   };
 
   const handleSaveArticle = async (e: React.FormEvent) => {
@@ -1018,21 +1038,30 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
+                <div className="space-y-3">
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Gambar Sampul Kampus
+                    Foto Sampul Artikel
                   </label>
-                  <select
-                    value={artCover}
-                    onChange={(e) => setArtCover(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                  >
-                    {COVER_PRESETS.map((p) => (
-                      <option key={p.url} value={p.url}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 aspect-video flex items-center justify-center">
+                    {artCover ? (
+                      <img src={artCover} alt="Pratinjau foto sampul artikel" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-xs text-slate-500">Belum ada foto sampul</span>
+                    )}
+                  </div>
+                  <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 cursor-pointer">
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleArticleCoverUpload} disabled={artCoverProcessing} className="sr-only" />
+                    {artCoverProcessing ? 'Memproses foto...' : 'Upload Foto Sampul'}
+                  </label>
+                  <p className="text-[11px] text-slate-500">Pilih JPG, PNG, atau WebP maksimal 5 MB. Foto dioptimalkan otomatis agar lebih ringan.</p>
+                  {artCoverError && <p className="text-xs text-red-600">{artCoverError}</p>}
+                  <details className="text-xs">
+                    <summary className="cursor-pointer font-medium text-emerald-800">Atau pilih gambar bawaan</summary>
+                    <select value={COVER_PRESETS.some((preset) => preset.url === artCover) ? artCover : ''} onChange={(e) => setArtCover(e.target.value)} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2">
+                      <option value="">Gunakan foto yang diunggah</option>
+                      {COVER_PRESETS.map((preset) => <option key={preset.url} value={preset.url}>{preset.label}</option>)}
+                    </select>
+                  </details>
                 </div>
                 <div className="flex items-end gap-6 pb-2">
                   <div>
@@ -1079,7 +1108,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={savingArticle}
+                  disabled={savingArticle || artCoverProcessing}
                   className="px-5 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 disabled:opacity-60"
                 >
                   {savingArticle ? 'Menyimpan...' : 'Simpan & Publikasikan'}
