@@ -5,6 +5,7 @@ import {
   Heading2,
   Heading3,
   Italic,
+  ImagePlus,
   Link as LinkIcon,
   List,
   ListOrdered,
@@ -14,6 +15,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import { processArticleCoverFile } from './PhotoUploadField';
 
 interface RichTextEditorProps {
   value: string;
@@ -25,6 +27,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange 
   const [previewMode, setPreviewMode] = useState(false);
   const [linkModalOpen, setLinkModalOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState('https://');
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const savedRangeRef = useRef<Range | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState('');
 
   useEffect(() => {
     if (editorRef.current && editorRef.current.innerHTML !== value) {
@@ -37,6 +43,70 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange 
     editorRef.current.focus();
     document.execCommand(command, false, arg);
     onChange(DOMPurify.sanitize(editorRef.current.innerHTML));
+  };
+
+  const rememberSelection = () => {
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0 || !editorRef.current) return;
+    const range = selection.getRangeAt(0);
+    if (editorRef.current.contains(range.commonAncestorContainer)) {
+      savedRangeRef.current = range.cloneRange();
+    }
+  };
+
+  const handleArticleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImageError('');
+    setImageBusy(true);
+    try {
+      const imageData = await processArticleCoverFile(file);
+      const editor = editorRef.current;
+      if (!editor) return;
+      editor.focus();
+      const selection = window.getSelection();
+      const range = savedRangeRef.current;
+      if (selection && range && editor.contains(range.commonAncestorContainer)) {
+        selection.removeAllRanges();
+        selection.addRange(range);
+      } else if (selection) {
+        const endRange = document.createRange();
+        endRange.selectNodeContents(editor);
+        endRange.collapse(false);
+        selection.removeAllRanges();
+        selection.addRange(endRange);
+      }
+      const safeAlt = file.name.replace(/\\.[^.]+$/, '').replace(/[<>&"]/g, '').slice(0, 120);
+      const image = document.createElement('img');
+      image.src = imageData;
+      image.alt = safeAlt || 'Gambar artikel';
+      image.className = 'article-inline-image rounded-xl max-w-full h-auto my-4';
+      image.style.maxWidth = '100%';
+      image.style.height = 'auto';
+      const currentSelection = window.getSelection();
+      if (currentSelection && currentSelection.rangeCount > 0) {
+        const insertRange = currentSelection.getRangeAt(0);
+        insertRange.deleteContents();
+        insertRange.insertNode(image);
+        const paragraph = document.createElement('p');
+        paragraph.appendChild(document.createElement('br'));
+        image.after(paragraph);
+        const nextRange = document.createRange();
+        nextRange.setStart(paragraph, 0);
+        nextRange.collapse(true);
+        currentSelection.removeAllRanges();
+        currentSelection.addRange(nextRange);
+        savedRangeRef.current = nextRange.cloneRange();
+      } else {
+        editor.appendChild(image);
+      }
+      onChange(DOMPurify.sanitize(editor.innerHTML));
+    } catch (err) {
+      setImageError(err instanceof Error ? err.message : 'Gagal mengunggah gambar ke artikel.');
+    } finally {
+      setImageBusy(false);
+    }
   };
 
   const handleInsertSafeLink = () => {
@@ -126,9 +196,27 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange 
           >
             <Quote className="w-4 h-4" />
           </button>
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={handleArticleImageUpload}
+            className="hidden"
+          />
           <button
             type="button"
-            onClick={() => setLinkModalOpen((v) => !v)}
+            disabled={imageBusy}
+            onMouseDown={rememberSelection}
+            onClick={() => imageInputRef.current?.click()}
+            title="Sisipkan Gambar ke Artikel"
+            className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-md hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors disabled:opacity-50"
+          >
+            <ImagePlus className="w-4 h-4" />
+            {imageBusy ? 'Memproses...' : 'Gambar'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLinkModalOpen((v) => !v)
             title="Sisipkan Tautan"
             className="p-1.5 rounded-md hover:bg-slate-200 text-slate-700 transition-colors"
           >
@@ -167,6 +255,12 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange 
         </button>
       </div>
 
+      {imageError && (
+        <div className="px-3 py-2 bg-red-50 border-b border-red-100 text-xs text-red-700">
+          {imageError}
+        </div>
+      )}
+
       {linkModalOpen && (
         <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-blue-50 border-b border-blue-100">
           <input
@@ -204,10 +298,13 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange 
           contentEditable
           suppressContentEditableWarning
           onInput={() => {
+            rememberSelection();
             if (editorRef.current) {
               onChange(DOMPurify.sanitize(editorRef.current.innerHTML));
             }
           }}
+          onKeyUp={rememberSelection}
+          onMouseUp={rememberSelection}
           className="article-prose p-4 min-h-[240px] max-h-[420px] overflow-y-auto focus:outline-none bg-white"
         />
       )}
