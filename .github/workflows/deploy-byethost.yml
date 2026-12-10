@@ -1,0 +1,84 @@
+name: Build and Deploy SIAKAD to ByetHost
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: siakad-byethost-production
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package.json
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Verify build output
+        run: |
+          test -s dist/index.html
+          test -d dist/assets
+          echo "Build OK: dist/index.html and dist/assets exist."
+
+      # Deploy only the compiled frontend. No remote cleanup is enabled.
+      - name: Deploy frontend to ByetHost
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.BYETHOST_FTP_SERVER }}
+          username: ${{ secrets.BYETHOST_FTP_USERNAME }}
+          password: ${{ secrets.BYETHOST_FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./dist/
+          server-dir: ${{ secrets.BYETHOST_SERVER_DIR }}
+          dangerous-clean-slate: false
+          log-level: standard
+
+      # Deploy PHP API separately; this does not delete server-only api/config.php.
+      - name: Deploy PHP API
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.BYETHOST_FTP_SERVER }}
+          username: ${{ secrets.BYETHOST_FTP_USERNAME }}
+          password: ${{ secrets.BYETHOST_FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./api/
+          server-dir: ${{ secrets.BYETHOST_SERVER_DIR }}api/
+          dangerous-clean-slate: false
+          log-level: standard
+
+      - name: Deploy root .htaccess
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.BYETHOST_FTP_SERVER }}
+          username: ${{ secrets.BYETHOST_FTP_USERNAME }}
+          password: ${{ secrets.BYETHOST_FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./
+          server-dir: ${{ secrets.BYETHOST_SERVER_DIR }}
+          exclude: |
+            **
+            !.htaccess
+          dangerous-clean-slate: false
+          log-level: standard
