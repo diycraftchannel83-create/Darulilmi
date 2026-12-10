@@ -1523,7 +1523,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               <h2 className="text-base font-bold text-slate-900">
                 {editingUserId ? 'Sunting Akun & Hak Akses' : 'Buat Akun Pengguna Baru'}
               </h2>
-              {editingUserId && users.some((account) => account.id === editingUserId && account.role === 'admin') && (
+              {editingUserId && usrRole === 'admin' && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
                   <label className="block text-xs font-semibold text-amber-950 mb-1">Ganti Kata Sandi Administrator</label>
                   <input type="password" minLength={6} autoComplete="new-password" value={usrPassword} onChange={(e) => setUsrPassword(e.target.value)} placeholder="Kosongkan jika tidak ingin mengubah kata sandi" className="w-full max-w-md rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm" />
