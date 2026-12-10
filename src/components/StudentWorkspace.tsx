@@ -1267,8 +1267,8 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
             </div>
           </div>
 
-          {/* Bagian 2: Alamat Domisili Berjenjang dari Bawah ke Provinsi */}
-          <CascadingAddressInput value={profileAlamat} onChange={setProfileAlamat} />
+          {/* Bagian 2: Alamat Domisili */}
+          <CascadingAddressInput value={profileAlamat} onChange={setProfileAlamat} labelPrefix="Alamat Domisili" />
 
           {/* Bagian 3: Identitas Orang Tua */}
           <div className="space-y-3 pt-2 border-t border-slate-200">
