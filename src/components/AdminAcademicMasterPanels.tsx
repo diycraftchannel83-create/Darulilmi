@@ -36,12 +36,7 @@ import {
 import { apiFetch } from '../utils/apiClient';
 import { exportTranscriptPdf } from '../utils/exportReports';
 
-const FALLBACK_PRODI_OPTIONS = [
-  'Pendidikan Agama Islam (PAI)',
-  'Manajemen Pendidikan Islam (MPI)',
-  'Pendidikan Guru Madrasah Ibtidaiyah (PGMI)',
-  'Pendidikan Islam Anak Usia Dini (PIAUD)',
-];
+const FALLBACK_PRODI_OPTIONS = ['Manajemen Pendidikan Islam (MPI)'];
 
 const DAYS_OPTIONS: Course['hari'][] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
@@ -83,7 +78,7 @@ export const MasterProdiPanel: React.FC<MasterProdiPanelProps> = ({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return prodiList.filter((p) => {
+    return prodiList.filter((p) => /manajemen pendidikan islam/i.test(p.nama.replace(/\s*\(MPI\)\s*$/i, '').trim()) && (p.kode.toUpperCase() === 'MPI' || /manajemen pendidikan islam/i.test(p.nama))).filter((p) => {
       const sOk = statusFilter === 'Semua' || p.status === statusFilter;
       const qOk =
         !q ||
@@ -169,7 +164,7 @@ export const MasterProdiPanel: React.FC<MasterProdiPanelProps> = ({
         <div>
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <GraduationCap className="w-4 h-4 text-emerald-700" />
-            Master Data Program Studi ({prodiList.length})
+            Master Data Program Studi (1)
           </h2>
           <p className="text-xs text-slate-500">
             Kelola daftar Program Studi, jenjang, akreditasi BAN-PT/LAMDIK, Ketua Prodi, dan kuota.
@@ -195,14 +190,7 @@ export const MasterProdiPanel: React.FC<MasterProdiPanelProps> = ({
               className="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-700"
             />
           </div>
-          <button
-            type="button"
-            onClick={() => openModal()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 whitespace-nowrap"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Tambah Prodi
-          </button>
+          <span className="text-xs text-emerald-800 font-semibold px-3 py-1.5 rounded-lg bg-emerald-50">Saat ini hanya tersedia MPI</span>
         </div>
       </div>
 
