@@ -127,7 +127,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-      onClick={onClose}
+      role="presentation"
     >
       <div
         className="bg-white rounded-xl border border-emerald-200 max-w-md w-full overflow-hidden shadow-2xl"
