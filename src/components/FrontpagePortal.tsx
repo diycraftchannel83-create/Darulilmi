@@ -52,13 +52,21 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeArticle, setActiveArticle] = useState<FrontpageArticle | null>(null);
 
+  // Defend this UI boundary too: malformed or legacy API payloads must not
+  // take down the entire public portal.
+  const safeStats = stats && typeof stats === 'object'
+    ? stats
+    : { totalMahasiswa: 0, totalDosen: 0, totalMataKuliah: 0, totalProdi: 0 };
+  const safeArticles = Array.isArray(articles) ? articles : [];
+  const safeAnnouncements = Array.isArray(announcements) ? announcements : [];
+
   const featuredArticle = useMemo(
-    () => articles.find((a) => a.featured) || articles[0] || null,
-    [articles]
+    () => safeArticles.find((a) => a?.featured) || safeArticles[0] || null,
+    [safeArticles]
   );
 
   const filteredArticles = useMemo(() => {
-    return articles.filter((a) => {
+    return safeArticles.filter((a) => {
       const catOk = selectedCategory === 'Semua' || a.kategori === selectedCategory;
       const q = searchQuery.trim().toLowerCase();
       const qOk =
@@ -68,7 +76,7 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
         a.penulis.toLowerCase().includes(q);
       return catOk && qOk;
     });
-  }, [articles, selectedCategory, searchQuery]);
+  }, [safeArticles, selectedCategory, searchQuery]);
 
   const formatDate = (iso: string) =>
     new Date(iso).toLocaleDateString('id-ID', {
@@ -213,25 +221,25 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
               <div>
                 <p className="text-xs font-medium text-slate-500">Mahasiswa Terdaftar</p>
                 <p className="mt-1 text-2xl font-bold text-emerald-900 font-mono tabular-nums">
-                  {stats.totalMahasiswa}
+                  {safeStats.totalMahasiswa ?? 0}
                 </p>
               </div>
               <div>
                 <p className="text-xs font-medium text-slate-500">Dosen & Pembimbing PA</p>
                 <p className="mt-1 text-2xl font-bold text-emerald-900 font-mono tabular-nums">
-                  {stats.totalDosen}
+                  {safeStats.totalDosen ?? 0}
                 </p>
               </div>
               <div>
                 <p className="text-xs font-medium text-slate-500">Mata Kuliah Aktif</p>
                 <p className="mt-1 text-2xl font-bold text-emerald-900 font-mono tabular-nums">
-                  {stats.totalMataKuliah}
+                  {safeStats.totalMataKuliah ?? 0}
                 </p>
               </div>
               <div>
                 <p className="text-xs font-medium text-slate-500">Program Studi</p>
                 <p className="mt-1 text-2xl font-bold text-emerald-900 font-mono tabular-nums">
-                  {stats.totalProdi}
+                  {safeStats.totalProdi ?? 0}
                 </p>
               </div>
             </div>
@@ -404,12 +412,12 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
           </div>
 
           <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white">
-            {announcements.length === 0 ? (
+            {safeAnnouncements.length === 0 ? (
               <div className="p-6 text-sm text-slate-500">
                 Belum ada pengumuman publik saat ini.
               </div>
             ) : (
-              announcements.map((item) => (
+              safeAnnouncements.map((item) => (
                 <div
                   key={item.id}
                   className="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
