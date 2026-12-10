@@ -17,31 +17,157 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout repository with commit history
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine changed files
+        id: changes
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ZERO_SHA="0000000000000000000000000000000000000000"
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "$ZERO_SHA" ]; then
+            BASE_SHA="${{ github.event.before }}"
+          else
+            BASE_SHA="$(git rev-parse HEAD^ 2>/dev/null || true)"
+          fi
+
+          if [ -z "$BASE_SHA" ]; then
+            echo "No parent commit found; performing a full deployment."
+            echo "full_deploy=true" >> "$GITHUB_OUTPUT"
+            BASE_SHA="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
+          else
+            echo "full_deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "Comparing $BASE_SHA..$GITHUB_SHA"
+          git diff --name-status "$BASE_SHA" "$GITHUB_SHA"
+
+          if [ "${{ steps.changes.outputs.full_deploy }}" = "true" ]; then
+            echo "frontend_changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- src public index.html package.json vite.config.ts vite.config.js tsconfig.json; then
+            echo "frontend_changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend_changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup Node.js
+        if: steps.changes.outputs.frontend_changed == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Install dependencies
+      - name: Install current dependencies
+        if: steps.changes.outputs.frontend_changed == 'true'
         run: npm install --no-audit --no-fund
 
       - name: Build frontend
+        if: steps.changes.outputs.frontend_changed == 'true'
         run: npm run build
 
-      - name: Verify build output
+      - name: Compare build output with previous commit
+        if: steps.changes.outputs.frontend_changed == 'true' && steps.changes.outputs.full_deploy != 'true'
+        env:
+          BASE_SHA: ${{ steps.changes.outputs.base_sha }}
         run: |
-          test -s dist/index.html
-          test -d dist/assets
-          test -s .htaccess
-          test -s api/index.php
-          echo "Build and deployment files verified."
+          set -euo pipefail
+          PREVIOUS_DIR="$(mktemp -d)"
+          trap 'git worktree remove --force "$PREVIOUS_DIR" >/dev/null 2>&1 || rm -rf "$PREVIOUS_DIR"' EXIT
+          git worktree add --detach "$PREVIOUS_DIR" "$BASE_SHA"
 
-      # Upload-only FTP using curl. No mirror/sync/delete operation is run.
-      # This preserves server-only files such as api/config.php and existing folders.
-      - name: Upload frontend, PHP API, and .htaccess without deleting remote files
+          echo "Building previous commit to identify changed generated assets..."
+          (cd "$PREVIOUS_DIR" && npm install --no-audit --no-fund && npm run build)
+
+          python3 - "$PREVIOUS_DIR/dist" "dist" "upload-manifest.txt" <<'PY'
+          import hashlib
+          import pathlib
+          import sys
+
+          old_root, new_root, manifest = map(pathlib.Path, sys.argv[1:])
+          changed = []
+          for new_file in sorted(p for p in new_root.rglob("*") if p.is_file()):
+              rel = new_file.relative_to(new_root)
+              old_file = old_root / rel
+              if not old_file.exists():
+                  changed.append(rel.as_posix())
+                  continue
+              def digest(path):
+                  h = hashlib.sha256()
+                  with path.open("rb") as stream:
+                      for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                          h.update(chunk)
+                  return h.digest()
+              if digest(new_file) != digest(old_file):
+                  changed.append(rel.as_posix())
+
+          manifest.write_text("".join(path + "\n" for path in changed), encoding="utf-8")
+          print(f"Changed/new generated files: {len(changed)}")
+          for path in changed:
+              print(f"  dist/{path}")
+          PY
+
+      - name: Prepare upload list
+        env:
+          BASE_SHA: ${{ steps.changes.outputs.base_sha }}
+          FULL_DEPLOY: ${{ steps.changes.outputs.full_deploy }}
+          FRONTEND_CHANGED: ${{ steps.changes.outputs.frontend_changed }}
+        run: |
+          set -euo pipefail
+          : > upload-list.txt
+
+          if [ "$FULL_DEPLOY" = "true" ]; then
+            find dist -type f -printf '%P\n' | sed 's#^#dist/#' >> upload-list.txt
+            find api -type f ! -name 'config.php' -printf '%P\n' | sed 's#^#api/#' >> upload-list.txt
+            printf '%s\n' '.htaccess' >> upload-list.txt
+          else
+            if [ "$FRONTEND_CHANGED" = "true" ]; then
+              if [ -f upload-manifest.txt ]; then
+                sed 's#^#dist/#' upload-manifest.txt >> upload-list.txt
+              else
+                # First-time/manual fallback: include all built files.
+                find dist -type f -printf '%P\n' | sed 's#^#dist/#' >> upload-list.txt
+              fi
+            fi
+
+            while IFS= read -r changed_file; do
+              case "$changed_file" in
+                api/*)
+                  if [ -f "$changed_file" ] && [ "$changed_file" != "api/config.php" ]; then
+                    printf '%s\n' "$changed_file" >> upload-list.txt
+                  fi
+                  ;;
+                .htaccess)
+                  if [ -f ".htaccess" ]; then printf '%s\n' '.htaccess' >> upload-list.txt; fi
+                  ;;
+              esac
+            done < <(git diff --name-only "$BASE_SHA" "$GITHUB_SHA")
+          fi
+
+          sort -u -o upload-list.txt upload-list.txt
+          echo "Files selected for upload:"
+          if [ -s upload-list.txt ]; then cat upload-list.txt; else echo "No deployable files changed."; fi
+
+      - name: Verify deployment files
+        run: |
+          set -euo pipefail
+          test -s api/index.php
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            if [[ "$file" == dist/* ]]; then
+              test -s "$file"
+            elif [[ "$file" == api/* ]]; then
+              test -s "$file"
+            else
+              test -s "$file"
+            fi
+          done < upload-list.txt
+          echo "Selected deployment files verified."
+
+      - name: Upload only changed files to ByetHost
         env:
           FTP_SERVER: ${{ secrets.BYETHOST_FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.BYETHOST_FTP_USERNAME }}
@@ -57,31 +183,23 @@ jobs:
 
           REMOTE_DIR="${SERVER_DIR#/}"
           REMOTE_DIR="${REMOTE_DIR%/}"
+          UPLOAD_COUNT=0
 
-          upload_file() {
-            local file="$1"
-            local relative_path="$2"
-            echo "Uploading $relative_path"
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              dist/*) relative_path="${file#dist/}" ;;
+              *) relative_path="$file" ;;
+            esac
+
+            echo "Uploading changed file: $relative_path"
             curl --fail --silent --show-error \
               --ftp-create-dirs \
               --user "$FTP_USERNAME:$FTP_PASSWORD" \
               --upload-file "$file" \
               "ftp://$FTP_SERVER/$REMOTE_DIR/$relative_path"
-          }
+            UPLOAD_COUNT=$((UPLOAD_COUNT + 1))
+          done < upload-list.txt
 
-          # Upload built frontend (index.html and generated assets).
-          while IFS= read -r -d '' file; do
-            relative_path="${file#dist/}"
-            upload_file "$file" "$relative_path"
-          done < <(find dist -type f -print0)
-
-          # Upload PHP API files but never overwrite server-only config.php.
-          while IFS= read -r -d '' file; do
-            relative_path="${file#api/}"
-            upload_file "$file" "api/$relative_path"
-          done < <(find api -type f ! -name 'config.php' -print0)
-
-          # Upload the root rewrite rules as one file.
-          upload_file ".htaccess" ".htaccess"
-
-          echo "Upload complete. No remote files or folders were deleted."
+          echo "Upload complete. Files uploaded: $UPLOAD_COUNT"
+          echo "No unchanged files were uploaded. No remote files or folders were deleted."
