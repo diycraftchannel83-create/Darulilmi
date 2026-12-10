@@ -181,10 +181,9 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
   }, [selectedCourseId, enrolledStudentsForCourse.length, grades]);
 
   const pendingKrs = krsList.filter((k) => k.status === 'menunggu_pa');
-  const adviseeStudents = useMemo(
-    () => (lecturer ? students.filter((s) => s.dosenPaId === lecturer.id) : []),
-    [lecturer?.id, students]
-  );
+  const adviseeStudents = lecturer
+    ? students.filter((s) => s.dosenPaId === lecturer.id)
+    : [];
 
   // Dosen hanya melihat mahasiswa bimbingan PA atau mahasiswa yang terdaftar
   // pada mata kuliah yang benar-benar diampunya.
