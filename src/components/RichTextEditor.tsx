@@ -216,7 +216,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange 
           </button>
           <button
             type="button"
-            onClick={() => setLinkModalOpen((v) => !v)
+            onClick={() => setLinkModalOpen((v) => !v)}
             title="Sisipkan Tautan"
             className="p-1.5 rounded-md hover:bg-slate-200 text-slate-700 transition-colors"
           >
