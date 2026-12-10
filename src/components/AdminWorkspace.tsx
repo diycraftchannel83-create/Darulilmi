@@ -733,7 +733,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             <div className="bg-white border border-slate-200 rounded-xl p-5">
               <p className="text-xs text-slate-500">Rata-rata IPK Kampus</p>
               <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-emerald-700">
-                {(safeOverview.rataRataIpk ?? 0).toFixed(2)}
+                {((Number(safeOverview.rataRataIpk ?? 0) || 0).toFixed(2))}
               </p>
               <p className="mt-1 text-xs text-slate-500">Skala 4.00 Kumulatif</p>
             </div>
@@ -782,10 +782,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                         {p.jumlahMahasiswa}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-emerald-700">
-                        {p.rataIpk.toFixed(2)}
+                        {((Number(p.rataIpk ?? 0) || 0).toFixed(2))}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums">
-                        {p.rataSks.toFixed(1)} SKS
+                        {((Number(p.rataSks ?? 0) || 0).toFixed(1))} SKS
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-emerald-700">
                         {p.persentaseLunasUkt}%
@@ -864,10 +864,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                         </td>
                       <td className="py-3 px-4 text-xs text-slate-700">{s.prodi}</td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
-                        {s.ipsSebelumnya.toFixed(2)}
+                        {((Number(s.ipsSebelumnya ?? 0) || 0).toFixed(2))}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-emerald-700">
-                        {s.ipkKumulatif.toFixed(2)}
+                        {((Number(s.ipkKumulatif ?? 0) || 0).toFixed(2))}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
                         {s.sksDiambil} / {s.maxSks} SKS
@@ -1574,7 +1574,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                           {st.prodi} · Smt {st.semesterAktif}
                         </td>
                         <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
-                          {st.ipsSebelumnya.toFixed(2)} / {st.ipkKumulatif.toFixed(2)}
+                          {((Number(st.ipsSebelumnya ?? 0) || 0).toFixed(2))} / {((Number(st.ipkKumulatif ?? 0) || 0).toFixed(2))}
                         </td>
                         <td className="py-3 px-4 text-xs text-slate-600">
                           {st.alamat.alamatJalan}, {st.alamat.kelurahanDesa},{' '}
