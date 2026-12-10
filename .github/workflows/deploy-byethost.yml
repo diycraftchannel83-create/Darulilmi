@@ -24,8 +24,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: package.json
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
@@ -67,6 +65,11 @@ jobs:
           dangerous-clean-slate: false
           log-level: standard
 
+      - name: Prepare root hosting config
+        run: |
+          mkdir -p .deploy-root
+          cp .htaccess .deploy-root/.htaccess
+
       - name: Deploy root .htaccess
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -75,10 +78,7 @@ jobs:
           password: ${{ secrets.BYETHOST_FTP_PASSWORD }}
           protocol: ftp
           port: 21
-          local-dir: ./
+          local-dir: ./.deploy-root/
           server-dir: ${{ secrets.BYETHOST_SERVER_DIR }}
-          exclude: |
-            **
-            !.htaccess
           dangerous-clean-slate: false
           log-level: standard
