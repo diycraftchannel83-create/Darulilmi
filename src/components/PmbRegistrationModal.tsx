@@ -12,12 +12,7 @@ interface PmbRegistrationModalProps {
   onSubmitted?: () => void;
 }
 
-const PRODI_OPTIONS = [
-  'Pendidikan Agama Islam (PAI)',
-  'Manajemen Pendidikan Islam (MPI)',
-  'Pendidikan Guru Madrasah Ibtidaiyah (PGMI)',
-  'Pendidikan Islam Anak Usia Dini (PIAUD)',
-];
+const PRODI_OPTIONS = ['Manajemen Pendidikan Islam (MPI)'];
 
 const INITIAL_ADDRESS: CascadingAddress = {
   alamatJalan: '',
