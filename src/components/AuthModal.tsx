@@ -1,3 +1,4 @@
+import logo from "../assets/images/logo.png";
 import { KeyRound, ShieldCheck, UserPlus, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import type { AuthUser } from '../types/siakad';
@@ -135,7 +136,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
         <div className="px-6 py-4 border-b border-emerald-100 bg-emerald-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img
-              src="/assets/aistudio/new_Logo_1280cc2a.png"
+              src={logo}
               alt="Logo STIT Darul Ilmi"
               className="w-9 h-9 object-contain bg-white rounded-lg p-1"
             />
