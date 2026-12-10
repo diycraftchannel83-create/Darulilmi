@@ -299,7 +299,7 @@ export const MasterProdiPanel: React.FC<MasterProdiPanelProps> = ({
       {modalOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-          onClick={() => setModalOpen(false)}
+
         >
           <form
             onSubmit={handleSave}
@@ -552,7 +552,7 @@ export const MasterAcademicYearsPanel: React.FC<{
         ))}
       </div>
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4" onClick={() => setModalOpen(false)}>
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4" role="presentation">
           <form onSubmit={save} onClick={(event) => event.stopPropagation()} className="bg-white rounded-xl border border-slate-200 p-6 w-full max-w-md space-y-4">
             <h3 className="text-lg font-bold text-slate-900">{editingId ? 'Edit Tahun Akademik' : 'Tambah Tahun Akademik'}</h3>
             {error && <p className="text-xs text-red-600">{error}</p>}
@@ -842,7 +842,7 @@ export const MasterClassesPanel: React.FC<MasterClassesPanelProps> = ({
       {modalOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-          onClick={() => setModalOpen(false)}
+
         >
           <form
             onSubmit={handleSave}
@@ -1259,7 +1259,7 @@ export const MasterCoursesPanel: React.FC<MasterCoursesPanelProps> = ({
       {modalOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-          onClick={() => setModalOpen(false)}
+
         >
           <form
             onSubmit={handleSave}
@@ -1801,7 +1801,7 @@ export const MasterSchedulesPanel: React.FC<MasterSchedulesPanelProps> = ({
       {editModalOpen && editingCourse && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-          onClick={() => setEditModalOpen(false)}
+
         >
           <form
             onSubmit={handleSaveSchedule}
@@ -2270,7 +2270,7 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
       {modalOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-          onClick={() => setModalOpen(false)}
+
         >
           <form
             onSubmit={handleSaveKrs}
@@ -2759,7 +2759,7 @@ export const MasterKhsPanel: React.FC<MasterKhsPanelProps> = ({
       {modalOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-          onClick={() => setModalOpen(false)}
+
         >
           <form
             onSubmit={handleSave}
