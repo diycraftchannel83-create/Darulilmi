@@ -298,7 +298,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       const nim = String(student.nim ?? '').toLowerCase();
       const nama = String(student.nama ?? '').toLowerCase();
       const prodi = String(student.prodi ?? '');
-      const pOk = prodiFilter === 'Semua' || prodi === prodiFilter;
+      // Nama resmi di master prodi dan data mahasiswa dapat berbeda hanya karena akronim "(MPI)".
+      const normalizeProdiName = (value: string) =>
+        value.replace(/\\s*\\(MPI\\)\\s*$/i, '').replace(/\\s+/g, ' ').trim().toLocaleLowerCase('id-ID');
+      const pOk = prodiFilter === 'Semua' || normalizeProdiName(prodi) === normalizeProdiName(prodiFilter);
       const qOk = !q || nim.includes(q) || nama.toLowerCase().includes(q) || prodi.toLowerCase().includes(q);
       return pOk && qOk;
     });
