@@ -176,12 +176,13 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
                   {tahunAkademikAktif}
                 </p>
                 <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-slate-900 leading-[1.12] [text-wrap:balance]">
-                  Sistem Informasi Akademik Terpadu STIT Darul Ilmi Tasikmalaya
+                  Informasi Akademik Terpadu
+                  STIT Darul Ilmi Tasikmalaya
                 </h1>
                 <p className="mt-5 text-base text-slate-600 leading-relaxed max-w-xl">
                   Kelola pengisian KRS online hingga 24 SKS dengan validasi otomatis Dosen PA,
-                  pantau jadwal kuliah, akses Perpustakaan Online, transkrip nilai berkop surat
-                  resmi, serta pendaftaran calon mahasiswa baru dalam satu portal hijau terpadu.
+                  pantau jadwal kuliah, akses Perpustakaan Online, transkrip nilai, 
+                  serta pendaftaran calon mahasiswa baru dalam satu portal terpadu.
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -263,7 +264,7 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
             </h2>
             <p className="mt-2 text-sm sm:text-base text-slate-600">
               Setiap alur akademik STIT Darul Ilmi Tasikmalaya terhubung secara langsung dengan
-              notifikasi waktu nyata, perpustakaan digital, dan laporan berkop surat resmi.
+              notifikasi real time, perpustakaan digital, dan laporan resmi.
             </p>
           </div>
 
@@ -284,14 +285,14 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
                 Perpustakaan Online Terpadu
               </h3>
               <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                Mahasiswa dan dosen yang telah masuk dapat membaca serta mengunduh buku ajar,
+                Mahasiswa dan dosen yang telah login dapat membaca serta mengunduh modul ajar,
                 jurnal tarbiyah, dan modul perkuliahan secara daring.
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-6">
               <FileText className="w-6 h-6 text-emerald-700" />
               <h3 className="mt-4 text-base font-semibold text-slate-900">
-                Transkrip, UKT & Kop Surat
+                Transkrip, UKT 
               </h3>
               <p className="mt-2 text-sm text-slate-600 leading-relaxed">
                 Seluruh transkrip nilai, kuitansi UKT, formulir PMB, dan rekapitulasi PDF dicetak
@@ -320,7 +321,7 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
                   Artikel & Kabar Kampus Terbaru
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  Diterbitkan langsung melalui editor teks kaya pada Dasbor Admin STIT Darul Ilmi.
+                  Diterbitkan langsung melalui editor teks pada Dasbor Admin STIT Darul Ilmi.
                 </p>
               </div>
 
