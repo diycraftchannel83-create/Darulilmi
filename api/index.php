@@ -157,12 +157,39 @@ if($path==='/reports/academic'&&$method==='GET') {
      'kotaAsal'=>(string)($address['kabupatenKota']??$student['tempatLahir']??'-')
    ];
  }
- $prodiNames=[];
- foreach($programs as $program) if(is_array($program)&&!empty($program['nama'])) $prodiNames[(string)$program['nama']]=true;
- foreach($students as $student) if(is_array($student)&&!empty($student['prodi'])) $prodiNames[(string)$student['prodi']]=true;
+ // Satukan variasi nama prodi yang hanya berbeda kode singkatan di akhir,
+ // misalnya "Manajemen Pendidikan Islam" dan "Manajemen Pendidikan Islam (MPI)".
+ $normalizeProdi=static function($name): string {
+   $name=trim((string)$name);
+   $name=preg_replace('/\\s*\\([A-Z0-9]{2,8}\\)\\s*$/u','',$name);
+   $name=preg_replace('/\\s+/u',' ',$name);
+   return mb_strtolower(trim($name),'UTF-8');
+ };
+ $canonicalProdi=[];
+ foreach($programs as $program) {
+   if(!is_array($program)||trim((string)($program['nama']??''))==='')continue;
+   $name=trim((string)$program['nama']);
+   $key=$normalizeProdi($name);
+   if($key==='')continue;
+   // Utamakan nama resmi tanpa akronim sebagai label laporan.
+   if(!isset($canonicalProdi[$key])||strlen($name)<strlen($canonicalProdi[$key])) $canonicalProdi[$key]=$name;
+ }
+ foreach($students as $student) {
+   if(!is_array($student)||trim((string)($student['prodi']??''))==='')continue;
+   $name=trim((string)$student['prodi']);
+   $key=$normalizeProdi($name);
+   if($key!==''&&!isset($canonicalProdi[$key]))$canonicalProdi[$key]=$name;
+ }
+ $groupedStudents=[];
+ foreach($students as $student) {
+   if(!is_array($student))continue;
+   $key=$normalizeProdi($student['prodi']??'');
+   if($key==='')continue;
+   $groupedStudents[$key][]=$student;
+ }
  $prodiBreakdown=[];
- foreach(array_keys($prodiNames) as $prodiName) {
-   $groupStudents=array_values(array_filter($students,static fn($x)=>is_array($x)&&((string)($x['prodi']??''))===$prodiName));
+ foreach($canonicalProdi as $key=>$prodiName) {
+   $groupStudents=$groupedStudents[$key]??[];
    $studentIds=array_fill_keys(array_map(static fn($x)=>(string)($x['id']??''),$groupStudents),true);
    $groupKrs=array_values(array_filter($activeKrs,static fn($x)=>isset($studentIds[(string)($x['studentId']??'')])));
    $groupPayments=array_values(array_filter($activePayments,static fn($x)=>isset($studentIds[(string)($x['studentId']??'')])));
