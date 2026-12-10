@@ -29,6 +29,7 @@ jobs:
           set -euo pipefail
 
           ZERO_SHA="0000000000000000000000000000000000000000"
+          FULL_DEPLOY=false
           if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "$ZERO_SHA" ]; then
             BASE_SHA="${{ github.event.before }}"
           else
@@ -37,17 +38,16 @@ jobs:
 
           if [ -z "$BASE_SHA" ]; then
             echo "No parent commit found; performing a full deployment."
-            echo "full_deploy=true" >> "$GITHUB_OUTPUT"
+            FULL_DEPLOY=true
             BASE_SHA="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
-          else
-            echo "full_deploy=false" >> "$GITHUB_OUTPUT"
           fi
 
+          echo "full_deploy=$FULL_DEPLOY" >> "$GITHUB_OUTPUT"
           echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
           echo "Comparing $BASE_SHA..$GITHUB_SHA"
           git diff --name-status "$BASE_SHA" "$GITHUB_SHA"
 
-          if [ "${{ steps.changes.outputs.full_deploy }}" = "true" ]; then
+          if [ "$FULL_DEPLOY" = "true" ]; then
             echo "frontend_changed=true" >> "$GITHUB_OUTPUT"
           elif git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- src public index.html package.json vite.config.ts vite.config.js tsconfig.json; then
             echo "frontend_changed=false" >> "$GITHUB_OUTPUT"
