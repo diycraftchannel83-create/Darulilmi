@@ -2191,7 +2191,7 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
-                      {k.ipsSebelumnya.toFixed(2)}
+                      {((Number(k.ipsSebelumnya ?? 0) || 0).toFixed(2))}
                     </td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-semibold text-emerald-800">
                       {k.totalSks} / {k.maxSksAllowed} SKS
@@ -2641,7 +2641,7 @@ export const MasterKhsPanel: React.FC<MasterKhsPanelProps> = ({
                 : `IPS Semester ${semesterFilter}`}
             </p>
             <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-emerald-700">
-              {ipsCalculated.toFixed(2)}
+              {((Number(ipsCalculated ?? 0) || 0).toFixed(2))}
             </p>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl p-4">
@@ -2716,13 +2716,13 @@ export const MasterKhsPanel: React.FC<MasterKhsPanelProps> = ({
                         {g.tugas} / {g.uts} / {g.uas}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold">
-                        {g.nilaiAkhir.toFixed(1)}
+                        {((Number(g.nilaiAkhir ?? 0) || 0).toFixed(1))}
                       </td>
                       <td className="py-3 px-4 text-center font-mono font-bold text-emerald-700">
                         {g.nilaiHuruf}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
-                        {(g.bobotMutu * g.sks).toFixed(2)}
+                        {((Number(g.bobotMutu ?? 0) * Number(g.sks ?? 0)).toFixed(2))}
                       </td>
                       <td className="py-3 px-4 text-xs font-semibold">
                         <span className={g.published ? 'text-emerald-700' : 'text-amber-700'}>
@@ -2867,8 +2867,8 @@ export const MasterKhsPanel: React.FC<MasterKhsPanelProps> = ({
               <div>
                 <span className="text-emerald-900 font-medium">Kalkulasi Otomatis KHS: </span>
                 <span className="font-mono font-bold text-emerald-950">
-                  Nilai {liveMetrics.nilaiAkhir.toFixed(1)} · Huruf {liveMetrics.nilaiHuruf} · Bobot{' '}
-                  {liveMetrics.bobotMutu.toFixed(2)}
+                  Nilai {((Number(liveMetrics.nilaiAkhir ?? 0) || 0).toFixed(1))} · Huruf {liveMetrics.nilaiHuruf} · Bobot{' '}
+                  {((Number(liveMetrics.bobotMutu ?? 0) || 0).toFixed(2))}
                 </span>
               </div>
               <label className="flex items-center gap-1.5 font-medium text-emerald-900 cursor-pointer">
