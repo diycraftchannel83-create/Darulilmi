@@ -223,7 +223,7 @@ if(isset($collections[$collectionPath])) {
    $items[]=$item; $d[$key]=$items; saveState($pdo,$d); if($key==='users')$item=safeUser($item); $responseKey=['academicYears'=>'academicYear','pmbApplications'=>'application','libraryResources'=>'resource','prodiList'=>'prodi','classes'=>'class','courses'=>'course','students'=>'student','lecturers'=>'lecturer','krs'=>'krs','grades'=>'grade','payments'=>'payment','articles'=>'article','users'=>'user'][$key]??'item'; out([$responseKey=>$item],201);
  }
  if($collectionId!==null) { $id=$collectionId; $idx=null; foreach($items as $i=>$x)if(($x['id']??'')===$id){$idx=$i;break;} if($idx===null)out(['error'=>'Data tidak ditemukan.'],404);
-   if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id;
+   if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id; if($key==='users' && ($items[$idx]['role']??'')==='admin') { $adminCount=count(array_filter($d['users']??[],static fn($account)=>(($account['role']??'')==='admin'))); if($adminCount<=1 && (($updated['role']??'')!=='admin' || empty($updated['active']))) out(['error'=>'Akun Admin terakhir tidak dapat dinonaktifkan atau diubah menjadi role lain. Buat akun Admin lain terlebih dahulu.'],409); }
      if(in_array($key,['students','lecturers','classes','courses','pmbApplications'],true)) $updated['prodi']='Manajemen Pendidikan Islam (MPI)';
      if($key==='prodiList') requireAvailableProdi($updated,$key);
      if($key==='articles') { $now=date(DATE_ATOM); if(empty($updated['publishedAt'])) $updated['publishedAt']=$updated['updatedAt']??$now; $updated['updatedAt']=$now; }
@@ -280,7 +280,7 @@ if(isset($collections[$collectionPath])) {
        unset($updated['username'],$updated['password']);
      }
      if($key==='users'){if(!empty($b['password']))$updated['passwordHash']=password_hash($b['password'],PASSWORD_DEFAULT);unset($updated['password']);} if($key==='academicYears'){ $updated['semesters']=range(1,8); if(!empty($updated['isActive'])) { foreach($items as $yearIndex=>&$existingYear) $existingYear['isActive']=($yearIndex===$idx); unset($existingYear); $d['tahunAkademikAktif']=$updated['tahunAkademik']??$d['tahunAkademikAktif']; } } $items[$idx]=$updated;$d[$key]=$items;saveState($pdo,$d);if($key==='users')$updated=safeUser($updated);$responseKey=['academicYears'=>'academicYear','pmbApplications'=>'application','libraryResources'=>'resource','prodiList'=>'prodi','classes'=>'class','courses'=>'course','students'=>'student','lecturers'=>'lecturer','krs'=>'krs','grades'=>'grade','payments'=>'payment','articles'=>'article','users'=>'user'][$key]??'item'; out([$responseKey=>$updated]); }
-   if($method==='DELETE') { requireRole($u,$writeRoles); array_splice($items,$idx,1);$d[$key]=$items;saveState($pdo,$d);out(['ok'=>true]); }
+   if($method==='DELETE') { requireRole($u,$writeRoles); if($key==='users' && ($items[$idx]['role']??'')==='admin') { $adminCount=count(array_filter($d['users']??[],static fn($account)=>(($account['role']??'')==='admin'))); if($adminCount<=1) out(['error'=>'Akun Admin terakhir tidak dapat dihapus. Buat akun Admin lain terlebih dahulu.'],409); } array_splice($items,$idx,1);$d[$key]=$items;saveState($pdo,$d);out(['ok'=>true]); }
  }
 }
 // PMB status workflow.
