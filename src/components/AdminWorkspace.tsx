@@ -210,6 +210,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [usrEmail, setUsrEmail] = useState('');
   const [usrRole, setUsrRole] = useState<UserRole>('mahasiswa');
   const [usrPassword, setUsrPassword] = useState('');
+  const [usrActive, setUsrActive] = useState(true);
   const [usrLinkedId, setUsrLinkedId] = useState('');
   const [usrFeedback, setUsrFeedback] = useState('');
   const adminAccountCount = users.filter((account) => account.role === 'admin').length;
@@ -491,6 +492,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     setUsrEmail('');
     setUsrRole('mahasiswa');
     setUsrPassword('');
+    setUsrActive(true);
     setUsrLinkedId('');
     setUserFormOpen(true);
     setUsrFeedback('');
@@ -503,6 +505,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     setUsrEmail(u.email);
     setUsrRole(u.role);
     setUsrPassword('');
+    setUsrActive(u.active);
     setUsrLinkedId(u.linkedProfileId || '');
     setUserFormOpen(true);
     setUsrFeedback('');
@@ -513,15 +516,23 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     setUsrFeedback('');
     try {
       if (editingUserId) {
+        const selectedUser = users.find((account) => account.id === editingUserId);
+        if (selectedUser && selectedUser.role !== 'admin' && selectedUser.active !== usrActive) {
+          const action = usrActive ? 'mengaktifkan' : 'menonaktifkan';
+          if (!window.confirm(`Konfirmasi: ${action} akun ${selectedUser.name}?`)) return;
+        }
         await apiFetch(`/api/users/${editingUserId}`, {
           method: 'PUT',
           body: JSON.stringify({
             name: usrName,
             role: usrRole,
             linkedProfileId: usrLinkedId || '',
+            ...(selectedUser?.role !== 'admin' ? { active: usrActive } : {}),
+            ...(selectedUser?.role === 'admin' && usrPassword.trim() ? { password: usrPassword } : {}),
           }),
         });
-        setUsrFeedback('Hak akses dan data pengguna berhasil diperbarui.');
+        setUsrPassword('');
+        setUsrFeedback(selectedUser?.role === 'admin' && usrPassword.trim() ? 'Data akun Admin dan kata sandi berhasil diperbarui.' : 'Data dan hak akses pengguna berhasil diperbarui.');
       } else {
         await apiFetch('/api/users', {
           method: 'POST',
@@ -542,25 +553,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     }
   };
 
-  const handleToggleUserActive = async (u: AuthUser) => {
-    const isLastAdmin = u.role === 'admin' && adminAccountCount <= 1;
-    if (isLastAdmin && u.active) {
-      setUsrFeedback('Akun Admin terakhir tidak dapat dinonaktifkan. Buat akun Admin lain terlebih dahulu.');
-      return;
-    }
-    const actionLabel = u.active ? 'menonaktifkan' : 'mengaktifkan kembali';
-    if (!window.confirm(`Yakin ingin ${actionLabel} akun ${u.name} (${u.email})?`)) return;
-    setUsrFeedback('');
-    try {
-      await apiFetch(`/api/users/${u.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ active: !u.active }),
-      });
-      await onRefresh();
-    } catch (err) {
-      setUsrFeedback(err instanceof Error ? err.message : 'Gagal mengubah status pengguna.');
-    }
-  };
 
   const handleDeleteUser = async (id: string) => {
     const target = users.find((account) => account.id === id);
@@ -1531,6 +1523,22 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               <h2 className="text-base font-bold text-slate-900">
                 {editingUserId ? 'Sunting Akun & Hak Akses' : 'Buat Akun Pengguna Baru'}
               </h2>
+              {editingUserId && users.some((account) => account.id === editingUserId && account.role === 'admin') && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                  <label className="block text-xs font-semibold text-amber-950 mb-1">Ganti Kata Sandi Administrator</label>
+                  <input type="password" minLength={6} autoComplete="new-password" value={usrPassword} onChange={(e) => setUsrPassword(e.target.value)} placeholder="Kosongkan jika tidak ingin mengubah kata sandi" className="w-full max-w-md rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm" />
+                  <p className="mt-1 text-xs text-amber-800">Isi minimal 6 karakter untuk mengganti kata sandi Admin.</p>
+                </div>
+              )}
+              {editingUserId && users.some((account) => account.id === editingUserId && account.role !== 'admin') && (
+                <div className="rounded-lg border border-slate-200 p-4">
+                  <label className="block text-xs font-semibold text-slate-700 mb-2">Status Akun Pengguna</label>
+                  <select value={usrActive ? 'active' : 'inactive'} onChange={(e) => setUsrActive(e.target.value === 'active')} className="w-full max-w-md rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="active">Aktif — pengguna dapat login</option>
+                    <option value="inactive">Nonaktif — pengguna tidak dapat login</option>
+                  </select>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -1687,15 +1695,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                         {u.role}
                       </td>
                       <td className="py-3 px-4 text-xs font-semibold">
-                        <button
-                          type="button"
-                          disabled={u.role === 'admin' && adminAccountCount <= 1 && u.active}
-                          title={u.role === 'admin' && adminAccountCount <= 1 && u.active ? 'Admin terakhir tidak dapat dinonaktifkan' : undefined}
-                          onClick={() => handleToggleUserActive(u)}
-                          className={`${u.active ? 'text-emerald-700' : 'text-red-600'} disabled:opacity-40 disabled:cursor-not-allowed` }
-                        >
+                        <span className={u.active ? 'text-emerald-700' : 'text-red-600'}>
                           {u.active ? 'Aktif' : 'Nonaktif'}
-                        </button>
+                        </span>
                       </td>
                       <td className="py-3 px-4 text-right space-x-2">
                         <button
