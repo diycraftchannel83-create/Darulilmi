@@ -22,13 +22,23 @@ function requireUser(PDO $pdo,array $d): array { $u=currentUser($pdo,$d); if(!$u
 function requireRole(array $u,array $roles): void { if(!in_array($u['role']??'', $roles,true)) out(['error'=>'Hak akses tidak mencukupi.'],403); }
 function issueToken(PDO $pdo,string $userId): string { $t=bin2hex(random_bytes(32)); $q=$pdo->prepare('INSERT INTO siakad_sessions(token_hash,user_id,expires_at) VALUES(?,?,DATE_ADD(NOW(),INTERVAL 12 HOUR))'); $q->execute([hash('sha256',$t),$userId]); return $t; }
 function safeUser(array $u): array { unset($u['passwordHash']); return $u; }
+function isAvailableProdi(mixed $name): bool {
+  $value=mb_strtolower(trim((string)$name),'UTF-8');
+  $value=preg_replace('/\\s*\\(MPI\\)\\s*$/iu','',$value);
+  $value=preg_replace('/\\s+/u',' ',$value);
+  return $value==='manajemen pendidikan islam';
+}
+function requireAvailableProdi(array $item, string $key): void {
+  $name=$key==='prodiList'?($item['nama']??''):($item['prodi']??'');
+  if(!isAvailableProdi($name)) out(['error'=>'Saat ini STIT Darul Ilmi hanya membuka Program Studi Manajemen Pendidikan Islam (MPI).'],400);
+}
 $method=$_SERVER['REQUEST_METHOD']??'GET'; $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)?:'/'; $path=preg_replace('#^.*/api(?=/|$)#','',$path); if($path==='')$path='/'; $d=state($pdo); $b=body();
 if($path==='/auth/status' && $method==='GET') { $admin=false;$sample=false;foreach($d['users'] as $u){if(($u['role']??'')==='admin'&&!empty($u['passwordHash']))$admin=true;elseif(!empty($u['passwordHash']))$sample=true;} out(['adminClaimed'=>!empty($d['adminClaimed'])||$admin,'envPasscodeConfigured'=>false,'sampleAccountsReady'=>$sample]); }
 if($path==='/auth/bootstrap-admin' && $method==='POST') { foreach($d['users'] as $u) if(($u['role']??'')==='admin'&&!empty($u['passwordHash'])) out(['error'=>'Administrator sudah dibuat. Silakan login.'],409); $name=trim($b['name']??'');$email=strtolower(trim($b['email']??''));$pass=$b['password']??''; if($name===''||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($pass)<6)out(['error'=>'Nama, email valid, dan kata sandi minimal 6 karakter wajib diisi.'],400); foreach($d['users'] as $u)if(strtolower($u['email']??'')===$email)out(['error'=>'Email sudah digunakan.'],409);$u=['id'=>'usr-adm-'.bin2hex(random_bytes(4)),'email'=>$email,'name'=>$name,'role'=>'admin','active'=>true,'createdAt'=>date(DATE_ATOM),'passwordHash'=>password_hash($pass,PASSWORD_DEFAULT)];array_unshift($d['users'],$u);$d['adminClaimed']=true;saveState($pdo,$d);$token=issueToken($pdo,$u['id']);out(['token'=>$token,'user'=>safeUser($u)],201); }
 if($path==='/auth/login' && $method==='POST') { $id=strtolower(trim($b['identifier']??''));$pass=$b['password']??'';if($id===''||$pass==='')out(['error'=>'Email / NIM / NIDN dan kata sandi wajib diisi.'],400);$found=null;foreach($d['users'] as $u){$matches=strtolower($u['email']??'')===$id || strtolower($u['username']??'')===$id; if(!$matches && ($u['role']??'')==='mahasiswa')foreach($d['students'] as $s)if(strtolower($s['nim']??'')===$id&&($s['userId']??'')===($u['id']??''))$matches=true; if(!$matches && ($u['role']??'')==='dosen')foreach($d['lecturers'] as $l)if(strtolower($l['nidn']??'')===$id&&($l['userId']??'')===($u['id']??''))$matches=true; if($matches){$found=$u;break;}} if(!$found||empty($found['passwordHash'])||!password_verify($pass,$found['passwordHash']))out(['error'=>'Kredensial tidak valid atau kata sandi salah.'],401);if(empty($found['active']))out(['error'=>'Akun dinonaktifkan administrator.'],403);out(['token'=>issueToken($pdo,$found['id']),'user'=>safeUser($found)]); }
 if($path==='/auth/me' && $method==='GET') { $u=requireUser($pdo,$d);out(['user'=>$u]); }
-if($path==='/public/frontpage' && $method==='GET') { $articles=array_values(array_filter($d['articles'],fn($a)=>($a['status']??'')==='published'));usort($articles,fn($a,$b)=>strcmp($b['publishedAt']??'',$a['publishedAt']??''));$ann=array_slice(array_values(array_filter($d['notifications'],fn($n)=>($n['targetRole']??'')==='semua')),0,6);out(['tahunAkademikAktif'=>$d['tahunAkademikAktif'],'stats'=>['totalMahasiswa'=>count($d['students']),'totalDosen'=>count($d['lecturers']),'totalMataKuliah'=>count($d['courses']),'totalProdi'=>count(array_filter($d['prodiList'],fn($p)=>($p['status']??'')==='Aktif'))],'articles'=>$articles,'announcements'=>$ann]); }
-if($path==='/public/pmb' && $method==='POST') { foreach(['nama','telepon','asalSekolah','prodi'] as $k)if(trim($b[$k]??'')==='')out(['error'=>'Nama, telepon, asal sekolah, dan program studi wajib diisi.'],400);$n=count($d['pmbApplications'])+1;$a=$b;$a['id']='pmb-'.bin2hex(random_bytes(4));$a['noPendaftaran']='PMB-2026-'.str_pad((string)$n,4,'0',STR_PAD_LEFT);$a['statusSeleksi']='menunggu';$a['createdAt']=date(DATE_ATOM);$d['pmbApplications'][]=$a;array_unshift($d['notifications'],['id'=>'ntf-'.bin2hex(random_bytes(4)),'judul'=>'Pendaftar PMB Baru: '.$a['nama'],'pesan'=>$a['nama'].' mendaftar ke Prodi '.$a['prodi'].'.','prioritas'=>'akademik','targetRole'=>'dosen','pengirim'=>'Sistem PMB STIT Darul Ilmi','createdAt'=>date(DATE_ATOM),'readBy'=>[]]);saveState($pdo,$d);out(['application'=>$a],201); }
+if($path==='/public/frontpage' && $method==='GET') { $articles=array_values(array_filter($d['articles'],fn($a)=>($a['status']??'')==='published'));usort($articles,fn($a,$b)=>strcmp($b['publishedAt']??'',$a['publishedAt']??''));$ann=array_slice(array_values(array_filter($d['notifications'],fn($n)=>($n['targetRole']??'')==='semua')),0,6);out(['tahunAkademikAktif'=>$d['tahunAkademikAktif'],'stats'=>['totalMahasiswa'=>count($d['students']),'totalDosen'=>count($d['lecturers']),'totalMataKuliah'=>count($d['courses']),'totalProdi'=>count(array_filter($d['prodiList'],fn($p)=>(($p['status']??'')==='Aktif' && isAvailableProdi($p['nama']??''))))],'articles'=>$articles,'announcements'=>$ann]); }
+if($path==='/public/pmb' && $method==='POST') { $b['prodi']='Manajemen Pendidikan Islam (MPI)'; foreach(['nama','telepon','asalSekolah','prodi'] as $k)if(trim($b[$k]??'')==='')out(['error'=>'Nama, telepon, asal sekolah, dan program studi wajib diisi.'],400);$n=count($d['pmbApplications'])+1;$a=$b;$a['id']='pmb-'.bin2hex(random_bytes(4));$a['noPendaftaran']='PMB-2026-'.str_pad((string)$n,4,'0',STR_PAD_LEFT);$a['statusSeleksi']='menunggu';$a['createdAt']=date(DATE_ATOM);$d['pmbApplications'][]=$a;array_unshift($d['notifications'],['id'=>'ntf-'.bin2hex(random_bytes(4)),'judul'=>'Pendaftar PMB Baru: '.$a['nama'],'pesan'=>$a['nama'].' mendaftar ke Prodi '.$a['prodi'].'.','prioritas'=>'akademik','targetRole'=>'dosen','pengirim'=>'Sistem PMB STIT Darul Ilmi','createdAt'=>date(DATE_ATOM),'readBy'=>[]]);saveState($pdo,$d);out(['application'=>$a],201); }
 $u=requireUser($pdo,$d);
 if($path==='/notifications' && $method==='GET') { $items=array_values(array_filter($d['notifications'],fn($n)=>($u['role']??'')==='admin'||(!empty($n['targetUserId'])?($n['targetUserId']===$u['id']):in_array($n['targetRole']??'', ['semua',$u['role']],true))));out(['notifications'=>$items]); }
 if(preg_match('#^/notifications/([^/]+)/read$#',$path,$m)&&$method==='PATCH'){foreach($d['notifications'] as &$n)if(($n['id']??'')===$m[1]){if(!in_array($u['id'],$n['readBy']??[],true))$n['readBy'][]=$u['id'];saveState($pdo,$d);out(['notification'=>$n]);}unset($n);out(['error'=>'Notifikasi tidak ditemukan.'],404);}
@@ -61,7 +71,7 @@ if($path==='/auth/register-student' && $method==='POST') {
  foreach($d['users'] as $x) if(strtolower($x['email']??'')===$email) out(['error'=>'Email sudah terdaftar.'],409);
  foreach($d['students'] as $x) if(strtolower($x['nim']??'')===strtolower($nim)) out(['error'=>'NIM sudah terdaftar.'],409);
  $uid=newId('usr-stu'); $sid=newId('stu'); $pa=$d['lecturers'][0]['id']??'';
- $stu=['id'=>$sid,'userId'=>$uid,'nim'=>$nim,'noKK'=>'','nik'=>'','tahunMasuk'=>(int)date('Y'),'nama'=>$name,'email'=>$email,'prodi'=>trim($b['prodi']??'Pendidikan Agama Islam (PAI)'),'angkatan'=>(int)date('Y'),'semesterAktif'=>1,'ipsSebelumnya'=>0,'ipkKumulatif'=>0,'totalSksLulus'=>0,'statusAkademik'=>'Aktif','dosenPaId'=>$pa];
+ $stu=['id'=>$sid,'userId'=>$uid,'nim'=>$nim,'noKK'=>'','nik'=>'','tahunMasuk'=>(int)date('Y'),'nama'=>$name,'email'=>$email,'prodi'=>'Manajemen Pendidikan Islam (MPI)','angkatan'=>(int)date('Y'),'semesterAktif'=>1,'ipsSebelumnya'=>0,'ipkKumulatif'=>0,'totalSksLulus'=>0,'statusAkademik'=>'Aktif','dosenPaId'=>$pa];
  $usr=['id'=>$uid,'email'=>$email,'name'=>$name,'role'=>'mahasiswa','active'=>true,'linkedProfileId'=>$sid,'createdAt'=>date(DATE_ATOM),'passwordHash'=>password_hash($pass,PASSWORD_DEFAULT)];
  $d['students'][]=$stu; $d['users'][]=$usr; saveState($pdo,$d); out(['token'=>issueToken($pdo,$uid),'user'=>safeUser($usr)],201);
 }
@@ -72,7 +82,7 @@ if(isset($collections[$collectionPath])) {
  if($readRoles) requireRole($u,$readRoles);
  $items=$d[$key]??[];
  if($method==='GET') {
-   if($key==='students' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===($u['linkedProfileId']??'')));
+   if($key==='prodiList') $items=array_values(array_filter($items,fn($x)=>isAvailableProdi($x['nama']??'')));\n   if($key==='students' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===($u['linkedProfileId']??'')));
    if($key==='lecturers' && ($u['role']??'')==='dosen') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===($u['linkedProfileId']??'')));
    if($key==='krs') { if(($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??''))); elseif(($u['role']??'')==='dosen') $items=array_values(array_filter($items,fn($x)=>($x['dosenPaId']??'')===($u['linkedProfileId']??''))); }
    if($key==='grades' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??'')));
@@ -117,7 +127,7 @@ if(isset($collections[$collectionPath])) {
    $items[]=$item; $d[$key]=$items; saveState($pdo,$d); if($key==='users')$item=safeUser($item); $responseKey=['academicYears'=>'academicYear','pmbApplications'=>'application','libraryResources'=>'resource','prodiList'=>'prodi','classes'=>'class','courses'=>'course','students'=>'student','lecturers'=>'lecturer','krs'=>'krs','grades'=>'grade','payments'=>'payment','articles'=>'article','users'=>'user'][$key]??'item'; out([$responseKey=>$item],201);
  }
  if($collectionId!==null) { $id=$collectionId; $idx=null; foreach($items as $i=>$x)if(($x['id']??'')===$id){$idx=$i;break;} if($idx===null)out(['error'=>'Data tidak ditemukan.'],404);
-   if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id;
+   if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id;\n     if(in_array($key,['prodiList','students','lecturers','classes','courses','pmbApplications'],true)) requireAvailableProdi($updated,$key);
      if($key==='students') {
        $username=strtolower(trim((string)($b['username']??'')));
        $password=(string)($b['password']??'');
@@ -188,7 +198,7 @@ if($path==='/reports/academic'&&$method==='GET') {
  $courses=is_array($d['courses']??null)?$d['courses']:[];
  $krsRows=is_array($d['krs']??null)?$d['krs']:[];
  $payments=is_array($d['payments']??null)?$d['payments']:[];
- $programs=is_array($d['prodiList']??null)?$d['prodiList']:[];
+ $programs=array_values(array_filter(is_array($d['prodiList']??null)?$d['prodiList']:[],fn($x)=>isAvailableProdi($x['nama']??'')));
  $activeYear=(string)($d['tahunAkademikAktif']??'');
  $inActiveYear=static function(array $row) use ($activeYear): bool {
    $year=(string)($row['tahunAkademik']??'');
@@ -255,7 +265,7 @@ if($path==='/reports/academic'&&$method==='GET') {
    if(!isset($canonicalProdi[$key])||strlen($name)<strlen($canonicalProdi[$key])) $canonicalProdi[$key]=$name;
  }
  foreach($students as $student) {
-   if(!is_array($student)||trim((string)($student['prodi']??''))==='')continue;
+   if(!is_array($student)||!isAvailableProdi($student['prodi']??''))continue;
    $name=trim((string)$student['prodi']);
    $key=$normalizeProdi($name);
    if($key!==''&&!isset($canonicalProdi[$key]))$canonicalProdi[$key]=$name;
