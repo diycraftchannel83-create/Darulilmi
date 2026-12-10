@@ -477,7 +477,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
                       <div>
                         <span className="text-slate-500 block">IPS Lalu / Kuota</span>
                         <span className="font-mono font-semibold text-slate-900">
-                          {krs.ipsSebelumnya.toFixed(2)} ({krs.totalSks}/{krs.maxSksAllowed} SKS)
+                          {((Number(krs.ipsSebelumnya ?? 0) || 0).toFixed(2))} ({krs.totalSks}/{krs.maxSksAllowed} SKS)
                         </span>
                       </div>
                       <div>
@@ -683,13 +683,13 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
                             />
                           </td>
                           <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold">
-                            {calc.nilaiAkhir.toFixed(1)}
+                            {((Number(calc.nilaiAkhir ?? 0) || 0).toFixed(1))}
                           </td>
                           <td className="py-3 px-4 text-center font-mono font-bold text-emerald-700">
                             {calc.nilaiHuruf}
                           </td>
                           <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
-                            {calc.bobotMutu.toFixed(2)}
+                            {((Number(calc.bobotMutu ?? 0) || 0).toFixed(2))}
                           </td>
                         </tr>
                       );
