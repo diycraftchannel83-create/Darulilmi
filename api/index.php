@@ -223,7 +223,8 @@ if($path==='/reports/academic'&&$method==='GET') {
  $avgIpk=$average($students,'ipkKumulatif');
  $details=[];
  foreach($students as $student) {
-   if(!is_array($student))continue;
+   // Dashboard reports only students assigned to the sole active study program (MPI).
+   if(!is_array($student)||!isAvailableProdi($student['prodi']??''))continue;
    $sid=(string)($student['id']??'');
    $studentKrs=array_values(array_filter($activeKrs,static fn($x)=>(string)($x['studentId']??'')===$sid));
    usort($studentKrs,static fn($a,$b)=>strcmp((string)($b['submittedAt']??''),(string)($a['submittedAt']??'')));
@@ -274,7 +275,7 @@ if($path==='/reports/academic'&&$method==='GET') {
  }
  $groupedStudents=[];
  foreach($students as $student) {
-   if(!is_array($student))continue;
+   if(!is_array($student)||!isAvailableProdi($student['prodi']??''))continue;
    $key=$normalizeProdi($student['prodi']??'');
    if($key==='')continue;
    $groupedStudents[$key][]=$student;
@@ -299,7 +300,7 @@ if($path==='/reports/academic'&&$method==='GET') {
    'generatedAt'=>date(DATE_ATOM),
    'tahunAkademikAktif'=>$activeYear,
    'overview'=>[
-     'totalMahasiswa'=>count($students),
+     'totalMahasiswa'=>count(array_filter($students,static fn($student)=>is_array($student)&&isAvailableProdi($student['prodi']??''))),
      'totalDosen'=>count($lecturers),
      'totalMataKuliah'=>count($courses),
      'rataRataIpk'=>$avgIpk,
