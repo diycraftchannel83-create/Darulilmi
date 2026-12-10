@@ -73,7 +73,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         <div className="h-16 px-4 border-b border-emerald-900 flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
-              src="/assets/aistudio/new_Logo_1280cc2a.png"
+              src="/assets/images/logo.png"
               alt="Logo STIT Darul Ilmi"
               className="w-8 h-8 object-contain bg-white rounded-md p-0.5 shrink-0"
             />
