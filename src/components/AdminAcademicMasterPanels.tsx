@@ -16,9 +16,10 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type {
   AcademicClass,
+  AcademicYear,
   Course,
   GradeRecord,
   KrsRecord,
@@ -420,6 +421,153 @@ export const MasterProdiPanel: React.FC<MasterProdiPanelProps> = ({
               >
                 {saving ? 'Menyimpan...' : 'Simpan Program Studi'}
               </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};
+
+
+/**
+ * Master Tahun Akademik dengan delapan semester turunan.
+ * Data disimpan melalui collection API agar kompatibel dengan state JSON MySQL.
+ */
+export const MasterAcademicYearsPanel: React.FC<{
+  onFeedback: (msg: string) => void;
+}> = ({ onFeedback }) => {
+  const [items, setItems] = useState<AcademicYear[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [tahunAkademik, setTahunAkademik] = useState('');
+  const [isActive, setIsActive] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadItems = async () => {
+    setLoading(true);
+    try {
+      const response = await apiFetch<{ academicYears?: AcademicYear[] }>('/api/academic-years');
+      setItems(Array.isArray(response.academicYears) ? response.academicYears : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat tahun akademik.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void loadItems(); }, []);
+
+  const openForm = (item?: AcademicYear) => {
+    setError('');
+    setEditingId(item?.id || null);
+    setTahunAkademik(item?.tahunAkademik || '');
+    setIsActive(Boolean(item?.isActive));
+    setModalOpen(true);
+  };
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const payload = {
+        tahunAkademik: tahunAkademik.trim(),
+        semesters: [1, 2, 3, 4, 5, 6, 7, 8],
+        isActive,
+      };
+      if (editingId) {
+        await apiFetch(`/api/academic-years/${editingId}`, {
+          method: 'PUT', body: JSON.stringify(payload),
+        });
+      } else {
+        await apiFetch('/api/academic-years', {
+          method: 'POST', body: JSON.stringify(payload),
+        });
+      }
+      setModalOpen(false);
+      onFeedback(`Tahun Akademik ${payload.tahunAkademik} berhasil disimpan.`);
+      await loadItems();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan tahun akademik.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (item: AcademicYear) => {
+    if (!window.confirm(`Hapus Tahun Akademik ${item.tahunAkademik}?`)) return;
+    try {
+      await apiFetch(`/api/academic-years/${item.id}`, { method: 'DELETE' });
+      onFeedback(`Tahun Akademik ${item.tahunAkademik} berhasil dihapus.`);
+      await loadItems();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus tahun akademik.');
+    }
+  };
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-emerald-700" />
+            Master Tahun Akademik ({items.length})
+          </h2>
+          <p className="text-xs text-slate-500">Kelola tahun akademik beserta semester 1–8.</p>
+        </div>
+        <button type="button" onClick={() => openForm()} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800">
+          <Plus className="w-3.5 h-3.5" /> Tambah Tahun Akademik
+        </button>
+      </div>
+      {error && <div className="mx-5 mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>}
+      <div className="p-5 space-y-4">
+        {loading ? (
+          <p className="py-8 text-center text-sm text-slate-500">Memuat tahun akademik...</p>
+        ) : items.length === 0 ? (
+          <div className="py-10 text-center text-sm text-slate-500">Belum ada tahun akademik. Tambahkan tahun akademik untuk membuat daftar semester 1–8.</div>
+        ) : items.map((item) => (
+          <div key={item.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-slate-900">{item.tahunAkademik}</h3>
+                {item.isActive && <span className="px-2 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Tahun Aktif</span>}
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                <button type="button" onClick={() => openForm(item)} className="font-semibold text-emerald-700 hover:underline">Edit</button>
+                <button type="button" onClick={() => void remove(item)} className="font-semibold text-red-600 hover:underline">Hapus</button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((semester) => (
+                <div key={semester} className="rounded-lg border border-emerald-100 bg-emerald-50/70 px-3 py-3 text-center">
+                  <span className="block text-[10px] text-emerald-700">Semester</span>
+                  <span className="text-lg font-bold text-emerald-900">{semester}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4" onClick={() => setModalOpen(false)}>
+          <form onSubmit={save} onClick={(event) => event.stopPropagation()} className="bg-white rounded-xl border border-slate-200 p-6 w-full max-w-md space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">{editingId ? 'Edit Tahun Akademik' : 'Tambah Tahun Akademik'}</h3>
+            {error && <p className="text-xs text-red-600">{error}</p>}
+            <div>
+              <label className="block text-xs font-medium mb-1">Tahun Akademik *</label>
+              <input required value={tahunAkademik} onChange={(event) => setTahunAkademik(event.target.value)} placeholder="2026/2027" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} />
+              Jadikan Tahun Akademik Aktif
+            </label>
+            <p className="text-xs text-slate-500">Setiap tahun akademik otomatis memiliki semester 1, 2, 3, 4, 5, 6, 7, dan 8.</p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold">Batal</button>
+              <button type="submit" disabled={saving} className="px-4 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan'}</button>
             </div>
           </form>
         </div>
