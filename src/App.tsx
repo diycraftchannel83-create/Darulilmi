@@ -326,6 +326,7 @@ export default function App() {
     { id: 'notifikasi', label: 'Pengumuman Real-Time', icon: <BellRing className="w-4 h-4" /> },
     { id: 'pengguna', label: 'Manajemen Pengguna', icon: <Shield className="w-4 h-4" /> },
     { id: 'master_data', label: 'Master Data Kampus', icon: <Database className="w-4 h-4" /> },
+    { id: 'sistem', label: 'Sistem & Payload Database', icon: <Database className="w-4 h-4" /> },
   ];
 
   const activeNavItems =
