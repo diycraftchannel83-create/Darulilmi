@@ -420,7 +420,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
             <div className="bg-white border border-slate-200 rounded-xl p-5">
               <p className="text-xs font-medium text-slate-500">IPK Kumulatif</p>
               <p className="mt-2 text-2xl font-bold text-slate-900 font-mono tabular-nums">
-                {student.ipkKumulatif.toFixed(2)}
+                {((Number(student.ipkKumulatif ?? 0) || 0).toFixed(2))}
               </p>
               <p className="mt-1 text-xs text-slate-500">
                 {getPredikatIpk(student.ipkKumulatif)}
@@ -433,7 +433,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                 {maxSks} SKS
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Berdasarkan IPS Lalu {student.ipsSebelumnya.toFixed(2)}
+                Berdasarkan IPS Lalu {((Number(student.ipsSebelumnya ?? 0) || 0).toFixed(2))}
               </p>
             </div>
 
@@ -542,7 +542,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                           {g.nilaiHuruf}
                         </span>
                         <p className="text-xs font-mono tabular-nums text-slate-500">
-                          {g.nilaiAkhir.toFixed(1)}
+                          {((Number(g.nilaiAkhir ?? 0) || 0).toFixed(1))}
                         </p>
                       </div>
                     </div>
@@ -925,7 +925,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                 {semesterFilter === 'semua' ? 'IPK Kumulatif' : `IPS Semester ${semesterFilter}`}
               </p>
               <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-emerald-700">
-                {ipsOrIpkFiltered.toFixed(2)}
+                {((Number(ipsOrIpkFiltered ?? 0) || 0).toFixed(2))}
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-5">
@@ -979,13 +979,13 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                         {g.uas}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold">
-                        {g.nilaiAkhir.toFixed(1)}
+                        {((Number(g.nilaiAkhir ?? 0) || 0).toFixed(1))}
                       </td>
                       <td className="py-3 px-4 text-center font-mono font-bold text-emerald-700">
                         {g.nilaiHuruf}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums">
-                        {(g.bobotMutu * g.sks).toFixed(2)}
+                        {((Number(g.bobotMutu ?? 0) * Number(g.sks ?? 0)).toFixed(2))}
                       </td>
                     </tr>
                   ))}
