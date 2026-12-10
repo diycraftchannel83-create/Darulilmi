@@ -10,7 +10,11 @@ function out(array $data, int $status=200): never { http_response_code($status);
 function body(): array { $v=json_decode(file_get_contents('php://input'), true); return is_array($v)?$v:[]; }
 try {
   $pdo = new PDO('mysql:host='.$config['db_host'].';dbname='.$config['db_name'].';charset=utf8mb4', $config['db_user'], $config['db_pass'], [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
-} catch (Throwable $e) { out(['error'=>'Koneksi database gagal. Periksa konfigurasi MySQL.'], 500); }
+} catch (Throwable $e) {
+  // Simpan detail teknis hanya di log server; jangan bocorkan kredensial atau DSN ke respons publik.
+  error_log('[SIAKAD PDO ERROR] ' . get_class($e) . ': ' . $e->getMessage());
+  out(['error'=>'Koneksi database gagal. Periksa konfigurasi MySQL.','diagnosticId'=>'SIAKAD_PDO_CONNECTION_FAILED'], 500);
+}
 function state(PDO $pdo): array { $r=$pdo->query('SELECT payload FROM siakad_state WHERE id=1')->fetch(); if(!$r) out(['error'=>'Tabel siakad_state belum diinisialisasi. Import database/schema.sql.'],500); $d=json_decode($r['payload'],true); return is_array($d)?$d:[]; }
 function saveState(PDO $pdo,array $d): void { $s=$pdo->prepare('UPDATE siakad_state SET payload=? WHERE id=1'); $s->execute([json_encode($d,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)]); }
 function currentUser(PDO $pdo,array $d): ?array { $h=$_SERVER['HTTP_AUTHORIZATION']??''; if(!preg_match('/^Bearer\s+(.+)$/i',$h,$m)) return null; $q=$pdo->prepare('SELECT user_id FROM siakad_sessions WHERE token_hash=? AND expires_at>NOW()'); $q->execute([hash('sha256',trim($m[1]))]); $r=$q->fetch(); if(!$r)return null; foreach(($d['users']??[]) as $u) if(($u['id']??'')===$r['user_id'] && !empty($u['active'])) { unset($u['passwordHash']); return $u; } return null; }
