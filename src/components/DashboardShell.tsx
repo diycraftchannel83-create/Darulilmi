@@ -17,6 +17,7 @@ export interface NavItem {
 
 interface DashboardShellProps {
   user: AuthUser;
+  lecturerGender?: 'Laki-laki' | 'Perempuan';
   navItems: NavItem[];
   activeTab: string;
   onSelectTab: (id: string) => void;
@@ -31,6 +32,7 @@ interface DashboardShellProps {
 
 export const DashboardShell: React.FC<DashboardShellProps> = ({
   user,
+  lecturerGender,
   navItems,
   activeTab,
   onSelectTab,
@@ -204,7 +206,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                 </div>
               )}
               <span className="text-xs sm:text-sm font-semibold text-emerald-900 truncate max-w-[150px] sm:max-w-xs">
-                Assalamualaikum {user.name}
+                Assalamualaikum{user.role === 'dosen' ? (lecturerGender === 'Laki-laki' ? ' Bapak' : lecturerGender === 'Perempuan' ? ' Ibu' : '') : ''} {user.name}
               </span>
             </div>
 
