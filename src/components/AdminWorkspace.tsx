@@ -164,6 +164,17 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [reportSearch, setReportSearch] = useState('');
   const [prodiFilter, setProdiFilter] = useState('Semua');
   const [exportingExcel, setExportingExcel] = useState(false);
+  const [prodiAudit, setProdiAudit] = useState<{
+    programAktif: string;
+    totalMahasiswa: number;
+    mahasiswaMPI: number;
+    mahasiswaProdiLain: number;
+    ringkasan: { prodi: string; jumlah: number }[];
+    mahasiswaPerluPerbaikan: { id: string; nim: string; nama: string; prodi: string }[];
+  } | null>(null);
+  const [loadingProdiAudit, setLoadingProdiAudit] = useState(false);
+  const [prodiAuditError, setProdiAuditError] = useState('');
+  const [prodiAuditLoadedAt, setProdiAuditLoadedAt] = useState('');
 
   // Article CMS state
   const [editingArticleId, setEditingArticleId] = useState<string | null>(null);
@@ -291,6 +302,31 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       return pOk && qOk;
     });
   }, [report, reportSearch, prodiFilter]);
+
+  const handleLoadProdiAudit = async () => {
+    setLoadingProdiAudit(true);
+    setProdiAuditError('');
+    try {
+      const result = await apiFetch<{
+        programAktif: string;
+        totalMahasiswa: number;
+        mahasiswaMPI: number;
+        mahasiswaProdiLain: number;
+        ringkasan: { prodi: string; jumlah: number }[];
+        mahasiswaPerluPerbaikan: { id: string; nim: string; nama: string; prodi: string }[];
+      }>('/api/reports/prodi-audit');
+      setProdiAudit({
+        ...result,
+        ringkasan: Array.isArray(result.ringkasan) ? result.ringkasan : [],
+        mahasiswaPerluPerbaikan: Array.isArray(result.mahasiswaPerluPerbaikan) ? result.mahasiswaPerluPerbaikan : [],
+      });
+      setProdiAuditLoadedAt(new Date().toLocaleString('id-ID'));
+    } catch (err) {
+      setProdiAuditError(err instanceof Error ? err.message : 'Gagal mengambil data audit program studi.');
+    } finally {
+      setLoadingProdiAudit(false);
+    }
+  };
 
   const handleExportExcel = async () => {
     if (!report) return;
@@ -758,6 +794,99 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               </button>
             </div>
           </div>
+
+          <section className="bg-white border border-emerald-200 rounded-xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Shield className="w-5 h-5 text-emerald-700" />
+                  <h2 className="text-base font-bold text-slate-900">Audit Program Studi</h2>
+                </div>
+                <p className="mt-1 text-sm text-slate-600">
+                  Periksa kesesuaian program studi mahasiswa dengan program aktif kampus. Data dibaca langsung dari database menggunakan sesi administrator.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleLoadProdiAudit()}
+                disabled={loadingProdiAudit}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
+              >
+                <Search className="w-4 h-4" />
+                {loadingProdiAudit ? 'Memeriksa...' : prodiAudit ? 'Periksa Ulang' : 'Jalankan Audit'}
+              </button>
+            </div>
+            {prodiAuditError && (
+              <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {prodiAuditError}
+                {prodiAuditError.toLowerCase().includes('sesi') && ' Silakan keluar lalu masuk kembali sebagai administrator, kemudian jalankan audit lagi.'}
+              </div>
+            )}
+            {prodiAudit && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="rounded-lg bg-slate-50 border border-slate-200 p-4">
+                    <p className="text-xs text-slate-500">Total Mahasiswa</p>
+                    <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{prodiAudit.totalMahasiswa}</p>
+                  </div>
+                  <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4">
+                    <p className="text-xs text-emerald-700">Mahasiswa MPI</p>
+                    <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-800">{prodiAudit.mahasiswaMPI}</p>
+                  </div>
+                  <div className="rounded-lg bg-amber-50 border border-amber-200 p-4">
+                    <p className="text-xs text-amber-700">Perlu Pemeriksaan</p>
+                    <p className="mt-1 text-2xl font-bold tabular-nums text-amber-800">{prodiAudit.mahasiswaProdiLain}</p>
+                  </div>
+                </div>
+                <div className="text-sm text-slate-600">
+                  Program aktif: <strong className="text-slate-900">{prodiAudit.programAktif}</strong>
+                  <span className="mx-2">·</span>
+                  Diperiksa: {prodiAuditLoadedAt}
+                </div>
+                {prodiAudit.ringkasan.length > 0 && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-slate-50 text-xs text-slate-600">
+                        <tr><th className="px-3 py-2">Nama Prodi Tersimpan</th><th className="px-3 py-2 text-right">Jumlah</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {prodiAudit.ringkasan.map((item, index) => (
+                          <tr key={`${item.prodi}-${index}`}>
+                            <td className="px-3 py-2 text-slate-800">{item.prodi}</td>
+                            <td className="px-3 py-2 text-right font-mono tabular-nums">{item.jumlah}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {prodiAudit.mahasiswaPerluPerbaikan.length > 0 ? (
+                  <div className="space-y-2">
+                    <h3 className="text-sm font-semibold text-slate-900">Daftar Mahasiswa dengan Prodi Tidak Sesuai</h3>
+                    <div className="overflow-x-auto rounded-lg border border-slate-200">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-50 text-xs text-slate-600">
+                          <tr><th className="px-3 py-2">NIM</th><th className="px-3 py-2">Nama</th><th className="px-3 py-2">Prodi Tersimpan</th></tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {prodiAudit.mahasiswaPerluPerbaikan.map((item, index) => (
+                            <tr key={item.id || `${item.nim}-${index}`}>
+                              <td className="px-3 py-2 font-mono text-xs">{item.nim || '-'}</td>
+                              <td className="px-3 py-2 font-medium text-slate-800">{item.nama || '-'}</td>
+                              <td className="px-3 py-2 text-amber-700">{item.prodi || '(Kosong)'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="text-xs text-slate-500">Audit hanya menampilkan data. Belum ada data mahasiswa yang diubah atau dihapus.</p>
+                  </div>
+                ) : (
+                  <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Semua data mahasiswa sudah sesuai dengan program studi MPI.</p>
+                )}
+              </>
+            )}
+          </section>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white border border-slate-200 rounded-xl p-5">
