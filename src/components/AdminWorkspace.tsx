@@ -246,6 +246,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [stuTelepon, setStuTelepon] = useState('');
   const [stuProdi, setStuProdi] = useState(PRODI_OPTIONS[0]);
   const [stuSemester, setStuSemester] = useState(1);
+  const [stuStatusAkademik, setStuStatusAkademik] = useState<Student['statusAkademik']>('Aktif');
   const [stuIps, setStuIps] = useState(3.25);
   const [stuDosenPaId, setStuDosenPaId] = useState(lecturers[0]?.id || 'lec-1');
   const [stuAlamat, setStuAlamat] = useState<CascadingAddress>(DEFAULT_ADDRESS);
@@ -582,6 +583,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       setStuTelepon(st.telepon);
       setStuProdi('Manajemen Pendidikan Islam (MPI)');
       setStuSemester(st.semesterAktif);
+      setStuStatusAkademik(st.statusAkademik || 'Aktif');
       setStuIps(st.ipsSebelumnya);
       setStuDosenPaId(st.dosenPaId);
       setStuAlamat(st.alamat);
@@ -613,6 +615,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       setStuTelepon('');
       setStuProdi(PRODI_OPTIONS[0]);
       setStuSemester(1);
+      setStuStatusAkademik('Aktif');
       setStuIps(0);
       setStuDosenPaId(lecturers[0]?.id || 'lec-1');
       setStuAlamat(DEFAULT_ADDRESS);
@@ -650,6 +653,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       telepon: stuTelepon,
       prodi: stuProdi,
       semesterAktif: Number(stuSemester),
+      statusAkademik: stuStatusAkademik,
       ipsSebelumnya: Number(stuIps),
       dosenPaId: stuDosenPaId,
       photoUrl: stuPhotoUrl,
@@ -2270,6 +2274,20 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                       onChange={(e) => setStuSemester(Number(e.target.value))}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Status Akademik *</label>
+                    <select
+                      required
+                      value={stuStatusAkademik}
+                      onChange={(e) => setStuStatusAkademik(e.target.value as Student['statusAkademik'])}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                      <option value="Aktif">Aktif</option>
+                      <option value="Cuti">Cuti</option>
+                      <option value="Lulus">Lulus</option>
+                    </select>
+                    <p className="mt-1 text-[11px] text-slate-500">Status ini disimpan pada data akademik mahasiswa, terpisah dari status akun login.</p>
                   </div>
                   <div>
                     <label className="block text-xs font-medium mb-1">IPS Sebelumnya</label>
