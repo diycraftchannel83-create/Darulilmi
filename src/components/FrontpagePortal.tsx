@@ -1,3 +1,4 @@
+import logo from "../assets/images/logo.png";
 import DOMPurify from 'dompurify';
 import {
   ArrowRight,
@@ -95,7 +96,7 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
             className="flex items-center gap-2.5 text-base sm:text-lg font-bold tracking-tight text-emerald-950 whitespace-nowrap shrink-0 font-display"
           >
             <img
-              src="/assets/aistudio/new_Logo_1280cc2a.png"
+              src={logo}
               alt="Logo STIT Darul Ilmi Tasikmalaya"
               className="w-9 h-9 object-contain shrink-0"
             />
@@ -451,7 +452,7 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <div className="flex items-center gap-2.5">
             <img
-              src="/assets/aistudio/new_Logo_1280cc2a.png"
+              src={logo}
               alt="Logo STIT Darul Ilmi"
               className="w-7 h-7 object-contain bg-white rounded p-0.5"
             />
