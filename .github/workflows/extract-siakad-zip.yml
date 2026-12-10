@@ -1,0 +1,96 @@
+name: Extract SIAKAD ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      destination:
+        description: "Folder tujuan ekstraksi (gunakan . untuk root repository)"
+        required: true
+        default: "."
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extract-siakad-zip-main
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    name: Extract ZIP and commit files
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Validate archive and destination
+        env:
+          DESTINATION: ${{ inputs.destination }}
+        run: |
+          set -euo pipefail
+          ZIP_FILE="siakad-byethost-migrasi-lanjutan.zip"
+
+          test -f "$ZIP_FILE" || {
+            echo "::error::Arsip $ZIP_FILE tidak ditemukan di root repository."
+            exit 1
+          }
+
+          python3 - "$ZIP_FILE" "$DESTINATION" <<'PY'
+          import pathlib, sys, zipfile
+          archive = pathlib.Path(sys.argv[1])
+          destination = pathlib.PurePosixPath(sys.argv[2])
+          if destination.is_absolute() or ".." in destination.parts:
+              raise SystemExit("Folder tujuan tidak aman.")
+          with zipfile.ZipFile(archive) as z:
+              for info in z.infolist():
+                  p = pathlib.PurePosixPath(info.filename)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Path ZIP tidak aman: {info.filename}")
+                  # Reject symlinks to prevent writes outside the repository.
+                  mode = info.external_attr >> 16
+                  if (mode & 0o170000) == 0o120000:
+                      raise SystemExit(f"Symlink dalam ZIP tidak diizinkan: {info.filename}")
+              print(f"Arsip valid: {len(z.infolist())} entri.")
+          PY
+
+      - name: Extract archive
+        env:
+          DESTINATION: ${{ inputs.destination }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$DESTINATION"
+          python3 - <<'PY'
+          import os, pathlib, zipfile
+          archive = pathlib.Path("siakad-byethost-migrasi-lanjutan.zip")
+          destination = pathlib.Path(os.environ["DESTINATION"]).resolve()
+          root = pathlib.Path.cwd().resolve()
+          if destination != root and root not in destination.parents:
+              raise SystemExit("Folder tujuan berada di luar repository.")
+          with zipfile.ZipFile(archive) as z:
+              z.extractall(destination)
+          print(f"Ekstraksi selesai ke: {destination}")
+          PY
+
+      - name: Review extracted changes
+        run: |
+          set -euo pipefail
+          git status --short
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Tidak ada perubahan hasil ekstraksi."
+          fi
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan untuk di-commit."
+            exit 0
+          fi
+          git commit -m "Extract SIAKAD migration ZIP"
+          git push origin HEAD:main
