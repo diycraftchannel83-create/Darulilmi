@@ -62,7 +62,7 @@ export default function App() {
 
   const [frontpageData, setFrontpageData] = useState<PublicFrontpageData>({
     tahunAkademikAktif: '2026/2027 Ganjil',
-    stats: { totalMahasiswa: 5, totalDosen: 3, totalMataKuliah: 12, totalProdi: 4 },
+    stats: { totalMahasiswa: 5, totalDosen: 3, totalMataKuliah: 12, totalProdi: 1 },
     articles: [],
     announcements: [],
   });
