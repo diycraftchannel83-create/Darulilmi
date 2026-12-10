@@ -80,7 +80,11 @@ jobs:
           git worktree add --detach "$PREVIOUS_DIR" "$BASE_SHA"
 
           echo "Building previous commit to identify changed generated assets..."
-          (cd "$PREVIOUS_DIR" && npm install --no-audit --no-fund && npm run build)
+          if ! (cd "$PREVIOUS_DIR" && npm install --no-audit --no-fund && npm run build); then
+            echo "::warning::Previous commit cannot be built. Falling back to uploading all current dist files."
+            find dist -type f -printf '%P\\n' > upload-manifest.txt
+            exit 0
+          fi
 
           python3 - "$PREVIOUS_DIR/dist" "dist" "upload-manifest.txt" <<'PY'
           import hashlib
