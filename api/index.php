@@ -45,12 +45,42 @@ if($path==='/system/payloads' && $method==='GET') {
   requireRole($u,['admin']);
   $payloads=[];
   foreach($d as $key=>$value) {
-    if(is_array($value)) {
+    if(is_array($value) && !in_array($key,['sessions','siakad_sessions'],true)) {
       if($key==='users') $value=array_map('safeUser',$value);
       $payloads[$key]=$value;
     }
   }
   out(['payloads'=>$payloads,'generatedAt'=>date(DATE_ATOM)]);
+}
+if($path==='/system/payloads/import' && $method==='POST') {
+  requireRole($u,['admin']);
+  $incoming=$b['payloads']??null;
+  if(!is_array($incoming) || array_is_list($incoming)) out(['error'=>'Format cadangan tidak valid. Properti payloads harus berupa objek tabel.'],400);
+  $editable=[];
+  foreach($d as $key=>$value) if(is_array($value) && !in_array($key,['sessions','siakad_sessions'],true)) $editable[$key]=true;
+  $incomingKeys=array_keys($incoming); $expectedKeys=array_keys($editable);
+  sort($incomingKeys); sort($expectedKeys);
+  if($incomingKeys!==$expectedKeys) out(['error'=>'Cadangan tidak lengkap atau berasal dari struktur database yang berbeda. Tidak ada data yang diubah.'],400);
+  $restored=$d;
+  foreach($editable as $key=>$_) {
+    if(!is_array($incoming[$key])) out(['error'=>'Payload tabel '.$key.' harus berupa array. Tidak ada data yang diubah.'],400);
+    $encoded=json_encode($incoming[$key],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+    if($encoded===false || strlen($encoded)>5*1024*1024) out(['error'=>'Payload tabel '.$key.' tidak valid atau melebihi 5 MB. Tidak ada data yang diubah.'],413);
+    $restored[$key]=$incoming[$key];
+  }
+  // File backup tidak menyimpan hash kata sandi. Pertahankan hash akun yang
+  // sudah ada dan tolak akun baru yang tidak mempunyai kredensial tepercaya.
+  $existingHashes=[];
+  foreach(($d['users']??[]) as $existingUser) if(!empty($existingUser['id']) && !empty($existingUser['passwordHash'])) $existingHashes[(string)$existingUser['id']]=$existingUser['passwordHash'];
+  foreach(($restored['users']??[]) as &$restoredUser) {
+    if(!is_array($restoredUser)) out(['error'=>'Format data pengguna tidak valid. Tidak ada data yang diubah.'],400);
+    $userId=(string)($restoredUser['id']??'');
+    if($userId==='' || !isset($existingHashes[$userId])) out(['error'=>'Cadangan memuat akun pengguna yang tidak cocok dengan database saat ini. Pemulihan dibatalkan demi keamanan akun.'],400);
+    $restoredUser['passwordHash']=$existingHashes[$userId];
+  }
+  unset($restoredUser);
+  saveState($pdo,$restored);
+  out(['ok'=>true,'message'=>'Seluruh payload database berhasil dipulihkan.','tables'=>count($editable)]);
 }
 if($path==='/system/payloads' && $method==='PUT') {
   requireRole($u,['admin']);
