@@ -250,15 +250,18 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [masterFeedback, setMasterFeedback] = useState('');
 
   const filteredReportDetails = useMemo(() => {
-    if (!report) return [];
-    const q = reportSearch.trim().toLowerCase();
-    return report.studentDetails.filter((s) => {
-      const pOk = prodiFilter === 'Semua' || s.prodi === prodiFilter;
-      const qOk =
-        !q ||
-        s.nim.toLowerCase().includes(q) ||
-        s.nama.toLowerCase().includes(q) ||
-        s.prodi.toLowerCase().includes(q);
+    // API reports may be partially populated on a fresh installation.
+    // Keep the admin workspace renderable even when studentDetails is absent.
+    const details = Array.isArray(report?.studentDetails) ? report.studentDetails : [];
+    const q = String(reportSearch ?? '').trim().toLowerCase();
+
+    return details.filter((student) => {
+      if (!student || typeof student !== 'object') return false;
+      const nim = String(student.nim ?? '').toLowerCase();
+      const nama = String(student.nama ?? '').toLowerCase();
+      const prodi = String(student.prodi ?? '');
+      const pOk = prodiFilter === 'Semua' || prodi === prodiFilter;
+      const qOk = !q || nim.includes(q) || nama.toLowerCase().includes(q) || prodi.toLowerCase().includes(q);
       return pOk && qOk;
     });
   }, [report, reportSearch, prodiFilter]);
