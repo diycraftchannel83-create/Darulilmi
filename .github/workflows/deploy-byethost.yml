@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: siakad-byethost-production
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
@@ -35,50 +35,53 @@ jobs:
         run: |
           test -s dist/index.html
           test -d dist/assets
-          echo "Build OK: dist/index.html and dist/assets exist."
+          test -s .htaccess
+          test -s api/index.php
+          echo "Build and deployment files verified."
 
-      # Deploy only the compiled frontend. No remote cleanup is enabled.
-      - name: Deploy frontend to ByetHost
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.BYETHOST_FTP_SERVER }}
-          username: ${{ secrets.BYETHOST_FTP_USERNAME }}
-          password: ${{ secrets.BYETHOST_FTP_PASSWORD }}
-          protocol: ftp
-          port: 21
-          local-dir: ./dist/
-          server-dir: ${{ secrets.BYETHOST_SERVER_DIR }}
-          dangerous-clean-slate: false
-          log-level: standard
-
-      # Deploy PHP API separately; this does not delete server-only api/config.php.
-      - name: Deploy PHP API
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.BYETHOST_FTP_SERVER }}
-          username: ${{ secrets.BYETHOST_FTP_USERNAME }}
-          password: ${{ secrets.BYETHOST_FTP_PASSWORD }}
-          protocol: ftp
-          port: 21
-          local-dir: ./api/
-          server-dir: ${{ secrets.BYETHOST_SERVER_DIR }}api/
-          dangerous-clean-slate: false
-          log-level: standard
-
-      - name: Prepare root hosting config
+      # Upload-only FTP using curl. No mirror/sync/delete operation is run.
+      # This preserves server-only files such as api/config.php and existing folders.
+      - name: Upload frontend, PHP API, and .htaccess without deleting remote files
+        env:
+          FTP_SERVER: ${{ secrets.BYETHOST_FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.BYETHOST_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.BYETHOST_FTP_PASSWORD }}
+          SERVER_DIR: ${{ secrets.BYETHOST_SERVER_DIR }}
         run: |
-          mkdir -p .deploy-root
-          cp .htaccess .deploy-root/.htaccess
+          set -euo pipefail
 
-      - name: Deploy root .htaccess
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.BYETHOST_FTP_SERVER }}
-          username: ${{ secrets.BYETHOST_FTP_USERNAME }}
-          password: ${{ secrets.BYETHOST_FTP_PASSWORD }}
-          protocol: ftp
-          port: 21
-          local-dir: ./.deploy-root/
-          server-dir: ${{ secrets.BYETHOST_SERVER_DIR }}
-          dangerous-clean-slate: false
-          log-level: standard
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ] || [ -z "$SERVER_DIR" ]; then
+            echo "Missing one or more ByetHost FTP GitHub Secrets."
+            exit 1
+          fi
+
+          REMOTE_DIR="${SERVER_DIR#/}"
+          REMOTE_DIR="${REMOTE_DIR%/}"
+
+          upload_file() {
+            local file="$1"
+            local relative_path="$2"
+            echo "Uploading $relative_path"
+            curl --fail --silent --show-error \
+              --ftp-create-dirs \
+              --user "$FTP_USERNAME:$FTP_PASSWORD" \
+              --upload-file "$file" \
+              "ftp://$FTP_SERVER/$REMOTE_DIR/$relative_path"
+          }
+
+          # Upload built frontend (index.html and generated assets).
+          while IFS= read -r -d '' file; do
+            relative_path="${file#dist/}"
+            upload_file "$file" "$relative_path"
+          done < <(find dist -type f -print0)
+
+          # Upload PHP API files but never overwrite server-only config.php.
+          while IFS= read -r -d '' file; do
+            relative_path="${file#api/}"
+            upload_file "$file" "api/$relative_path"
+          done < <(find api -type f ! -name 'config.php' -print0)
+
+          # Upload the root rewrite rules as one file.
+          upload_file ".htaccess" ".htaccess"
+
+          echo "Upload complete. No remote files or folders were deleted."
