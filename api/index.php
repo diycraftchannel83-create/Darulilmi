@@ -82,7 +82,8 @@ if(isset($collections[$collectionPath])) {
  if($readRoles) requireRole($u,$readRoles);
  $items=$d[$key]??[];
  if($method==='GET') {
-   if($key==='prodiList') $items=array_values(array_filter($items,fn($x)=>isAvailableProdi($x['nama']??'')));\n   if($key==='students' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===($u['linkedProfileId']??'')));
+   if($key==='prodiList') $items=array_values(array_filter($items,fn($x)=>isAvailableProdi($x['nama']??'')));
+   if($key==='students' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===($u['linkedProfileId']??'')));
    if($key==='lecturers' && ($u['role']??'')==='dosen') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===($u['linkedProfileId']??'')));
    if($key==='krs') { if(($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??''))); elseif(($u['role']??'')==='dosen') $items=array_values(array_filter($items,fn($x)=>($x['dosenPaId']??'')===($u['linkedProfileId']??''))); }
    if($key==='grades' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??'')));
@@ -127,7 +128,8 @@ if(isset($collections[$collectionPath])) {
    $items[]=$item; $d[$key]=$items; saveState($pdo,$d); if($key==='users')$item=safeUser($item); $responseKey=['academicYears'=>'academicYear','pmbApplications'=>'application','libraryResources'=>'resource','prodiList'=>'prodi','classes'=>'class','courses'=>'course','students'=>'student','lecturers'=>'lecturer','krs'=>'krs','grades'=>'grade','payments'=>'payment','articles'=>'article','users'=>'user'][$key]??'item'; out([$responseKey=>$item],201);
  }
  if($collectionId!==null) { $id=$collectionId; $idx=null; foreach($items as $i=>$x)if(($x['id']??'')===$id){$idx=$i;break;} if($idx===null)out(['error'=>'Data tidak ditemukan.'],404);
-   if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id;\n     if(in_array($key,['prodiList','students','lecturers','classes','courses','pmbApplications'],true)) requireAvailableProdi($updated,$key);
+   if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id;
+     if(in_array($key,['prodiList','students','lecturers','classes','courses','pmbApplications'],true)) requireAvailableProdi($updated,$key);
      if($key==='students') {
        $username=strtolower(trim((string)($b['username']??'')));
        $password=(string)($b['password']??'');
