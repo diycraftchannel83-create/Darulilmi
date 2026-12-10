@@ -9,8 +9,9 @@ import type {
   TuitionPayment,
 } from '../types/siakad';
 import { formatRupiah, getPredikatIpk } from './academicLogic';
+import campusLogoUrl from '../assets/images/logo.png';
 
-const CAMPUS_LOGO_URL = '/assets/aistudio/new_Logo_1280cc2a.png';
+const CAMPUS_LOGO_URL = campusLogoUrl;
 let cachedLogoDataUrl: string | null = null;
 
 async function getCampusLogoDataUrl(): Promise<string | null> {
