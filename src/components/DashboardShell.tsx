@@ -44,7 +44,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
 
-  const unreadCount = notifications.filter((n) => !n.readBy.includes(user.id)).length;
+  const unreadCount = (Array.isArray(notifications) ? notifications : []).filter((n) => !Array.isArray(n.readBy) || !n.readBy.includes(user.id)).length;
   const activeLabel = navItems.find((n) => n.id === activeTab)?.label || 'Dasbor';
 
   const roleLabel =
