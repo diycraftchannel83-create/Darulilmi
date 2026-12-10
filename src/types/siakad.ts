@@ -32,6 +32,8 @@ export interface Lecturer {
   id: string;
   userId?: string;
   nidn: string;
+  noKK?: string;
+  nik?: string;
   nama: string;
   gelar: string;
   jenisKelamin: 'Laki-laki' | 'Perempuan';
@@ -52,6 +54,9 @@ export interface Student {
   id: string;
   userId?: string;
   nim: string;
+  noKK?: string;
+  nik?: string;
+  tahunMasuk?: number;
   nama: string;
   jenisKelamin: 'Laki-laki' | 'Perempuan';
   tempatLahir: string;
@@ -134,6 +139,13 @@ export interface StudyProgram {
   gelarLulusan: string;
   kuotaMahasiswa: number;
   status: 'Aktif' | 'Nonaktif';
+}
+
+export interface AcademicYear {
+  id: string;
+  tahunAkademik: string;
+  semesters: number[];
+  isActive: boolean;
 }
 
 export interface AcademicClass {
