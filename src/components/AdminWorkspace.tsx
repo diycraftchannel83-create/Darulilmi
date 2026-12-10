@@ -37,6 +37,7 @@ import { formatRupiah } from '../utils/academicLogic';
 import { apiFetch } from '../utils/apiClient';
 import { exportAcademicReportExcel, exportAcademicReportPdf } from '../utils/exportReports';
 import {
+  MasterAcademicYearsPanel,
   MasterClassesPanel,
   MasterCoursesPanel,
   MasterKhsPanel,
@@ -205,6 +206,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [masterSubTab, setMasterSubTab] = useState<
     | 'mahasiswa'
     | 'dosen'
+    | 'tahunakademik'
     | 'prodi'
     | 'kelas'
     | 'matakuliah'
@@ -218,6 +220,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [stuModalOpen, setStuModalOpen] = useState(false);
   const [editingStuId, setEditingStuId] = useState<string | null>(null);
   const [stuNim, setStuNim] = useState('');
+  const [stuNoKK, setStuNoKK] = useState('');
+  const [stuNIK, setStuNIK] = useState('');
+  const [stuTahunMasuk, setStuTahunMasuk] = useState('2026');
   const [stuNama, setStuNama] = useState('');
   const [stuJenisKelamin, setStuJenisKelamin] = useState<'Laki-laki' | 'Perempuan'>('Laki-laki');
   const [stuTempatLahir, setStuTempatLahir] = useState('Tasikmalaya');
@@ -245,6 +250,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [lecModalOpen, setLecModalOpen] = useState(false);
   const [editingLecId, setEditingLecId] = useState<string | null>(null);
   const [lecNidn, setLecNidn] = useState('');
+  const [lecNoKK, setLecNoKK] = useState('');
+  const [lecNIK, setLecNIK] = useState('');
   const [lecNama, setLecNama] = useState('');
   const [lecGelar, setLecGelar] = useState('M.Ag.');
   const [lecJenisKelamin, setLecJenisKelamin] = useState<'Laki-laki' | 'Perempuan'>('Laki-laki');
@@ -470,6 +477,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     if (st) {
       setEditingStuId(st.id);
       setStuNim(st.nim);
+      setStuNoKK(st.noKK || '');
+      setStuNIK(st.nik || '');
+      setStuTahunMasuk(String(st.tahunMasuk ?? st.angkatan ?? '2026'));
       setStuNama(st.nama);
       setStuJenisKelamin(st.jenisKelamin || 'Laki-laki');
       setStuTempatLahir(st.tempatLahir || 'Tasikmalaya');
@@ -495,6 +505,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     } else {
       setEditingStuId(null);
       setStuNim('');
+      setStuNoKK('');
+      setStuNIK('');
+      setStuTahunMasuk('2026');
       setStuNama('');
       setStuJenisKelamin('Laki-laki');
       setStuTempatLahir('Tasikmalaya');
@@ -526,6 +539,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     setMasterFeedback('');
     const payload = {
       nim: stuNim,
+      noKK: stuNoKK,
+      nik: stuNIK,
+      tahunMasuk: Number(stuTahunMasuk),
+      angkatan: Number(stuTahunMasuk),
       nama: stuNama,
       jenisKelamin: stuJenisKelamin,
       tempatLahir: stuTempatLahir,
@@ -570,6 +587,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     if (l) {
       setEditingLecId(l.id);
       setLecNidn(l.nidn);
+      setLecNoKK(l.noKK || '');
+      setLecNIK(l.nik || '');
       setLecNama(l.nama);
       setLecGelar(l.gelar);
       setLecJenisKelamin(l.jenisKelamin || 'Laki-laki');
@@ -586,6 +605,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     } else {
       setEditingLecId(null);
       setLecNidn('');
+      setLecNoKK('');
+      setLecNIK('');
       setLecNama('');
       setLecGelar('M.Ag.');
       setLecJenisKelamin('Laki-laki');
@@ -608,6 +629,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     setMasterFeedback('');
     const payload = {
       nidn: lecNidn,
+      noKK: lecNoKK,
+      nik: lecNIK,
       nama: lecNama,
       gelar: lecGelar,
       jenisKelamin: lecJenisKelamin,
@@ -1458,6 +1481,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 [
                   ['mahasiswa', 'Mahasiswa'],
                   ['dosen', 'Dosen & PA'],
+                  ['tahunakademik', 'Tahun Akademik'],
                   ['prodi', 'Prodi'],
                   ['kelas', 'Kelas'],
                   ['matakuliah', 'Mata Kuliah'],
@@ -1650,6 +1674,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 </table>
               </div>
             </div>
+          )}
+
+          {masterSubTab === 'tahunakademik' && (
+            <MasterAcademicYearsPanel onFeedback={setMasterFeedback} />
           )}
 
           {masterSubTab === 'prodi' && (
@@ -1943,6 +1971,18 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                     />
                   </div>
                   <div>
+                    <label className="block text-xs font-medium mb-1">No. KK</label>
+                    <input type="text" inputMode="numeric" maxLength={16} value={stuNoKK} onChange={(e) => setStuNoKK(e.target.value.replace(/\D/g, ''))} placeholder="16 digit No. KK" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">NIK</label>
+                    <input type="text" inputMode="numeric" maxLength={16} value={stuNIK} onChange={(e) => setStuNIK(e.target.value.replace(/\D/g, ''))} placeholder="16 digit NIK" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Tahun Masuk</label>
+                    <input type="number" min={1990} max={2100} value={stuTahunMasuk} onChange={(e) => setStuTahunMasuk(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+                  </div>
+                  <div>
                     <label className="block text-xs font-medium mb-1">Program Studi</label>
                     <select
                       value={stuProdi}
@@ -2134,6 +2174,14 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                       onChange={(e) => setLecNidn(e.target.value)}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">No. KK</label>
+                    <input type="text" inputMode="numeric" maxLength={16} value={lecNoKK} onChange={(e) => setLecNoKK(e.target.value.replace(/\D/g, ''))} placeholder="16 digit No. KK" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">NIK</label>
+                    <input type="text" inputMode="numeric" maxLength={16} value={lecNIK} onChange={(e) => setLecNIK(e.target.value.replace(/\D/g, ''))} placeholder="16 digit NIK" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
                   </div>
                   <div>
                     <label className="block text-xs font-medium mb-1">Nama Dosen *</label>
