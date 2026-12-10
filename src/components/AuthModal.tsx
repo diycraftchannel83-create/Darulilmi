@@ -1,6 +1,6 @@
 import logo from "../assets/images/logo.png";
-import { KeyRound, ShieldCheck, X } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import { KeyRound, X } from 'lucide-react';
+import React, { useState } from 'react';
 import type { AuthUser } from '../types/siakad';
 import { apiFetch } from '../utils/apiClient';
 
@@ -10,15 +10,7 @@ interface AuthModalProps {
   onAuthenticated: (token: string, user: AuthUser) => void;
 }
 
-interface AuthStatus {
-  adminClaimed: boolean;
-  envPasscodeConfigured: boolean;
-  sampleAccountsReady: boolean;
-}
-
 export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthenticated }) => {
-  const [status, setStatus] = useState<AuthStatus | null>(null);
-  const [mode, setMode] = useState<'login' | 'bootstrap'>('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -26,25 +18,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
 
-  // Bootstrap admin fields
-  const [adminName, setAdminName] = useState('Administrator STIT Darul Ilmi');
-  const [adminEmail, setAdminEmail] = useState('admin@stitdarulilmi.ac.id');
-  const [adminPassword, setAdminPassword] = useState('');
-  const [applyToSample, setApplyToSample] = useState(true);
-
-  useEffect(() => {
-    if (!open) return;
-    setError('');
-    apiFetch<AuthStatus>('/api/auth/status')
-      .then((s) => {
-        setStatus(s);
-        if (!s.adminClaimed) {
-          setMode('bootstrap');
-        } else {
-          setMode('login');
-        }
-      })
-      .catch(() => {});
+  React.useEffect(() => {
+    if (open) setError('');
   }, [open]);
 
   if (!open) return null;
@@ -66,30 +41,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
     }
   };
 
-  const handleBootstrapAdmin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      const res = await apiFetch<{ token: string; user: AuthUser }>(
-        '/api/auth/bootstrap-admin',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            name: adminName,
-            email: adminEmail,
-            password: adminPassword,
-            applyToSampleAccounts: applyToSample,
-          }),
-        }
-      );
-      onAuthenticated(res.token, res.user);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengaktifkan akun administrator');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <div
@@ -123,41 +74,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
           </button>
         </div>
 
-        <div className="px-6 pt-4">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-            {status && !status.adminClaimed && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('bootstrap');
-                  setError('');
-                }}
-                className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                  mode === 'bootstrap'
-                    ? 'bg-white text-emerald-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Aktivasi Admin
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError('');
-              }}
-              className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                mode === 'login'
-                  ? 'bg-white text-emerald-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Masuk Akun
-            </button>
-          </div>
-        </div>
-
         <div className="p-6">
           {error && (
             <div className="mb-4 p-3 rounded-lg border border-red-200 bg-red-50 text-xs font-medium text-red-700">
@@ -165,92 +81,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
             </div>
           )}
 
-          {mode === 'bootstrap' && (
-            <form onSubmit={handleBootstrapAdmin} className="space-y-4">
-              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950">
-                <div className="flex items-center gap-1.5 font-semibold">
-                  <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                  Pengaturan Awal Portal Kampus
-                </div>
-                <p className="mt-1 text-emerald-800">
-                  Tetapkan kata sandi Administrator pertama untuk mengaktifkan pengelolaan penuh
-                  SIAKAD STIT Darul Ilmi Tasikmalaya.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Nama Lengkap Admin
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={adminName}
-                  onChange={(e) => setAdminName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Email Administrator
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={adminEmail}
-                  onChange={(e) => setAdminEmail(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Buat Kata Sandi (Min. 6 Karakter)
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={adminPassword}
-                  onChange={(e) => setAdminPassword(e.target.value)}
-                  placeholder="Masukkan kata sandi baru"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                />
-              </div>
-
-              <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={applyToSample}
-                  onChange={(e) => setApplyToSample(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-emerald-700 focus:ring-emerald-700"
-                />
-                <span>
-                  Terapkan kata sandi ini juga ke akun sampel Dosen PA (
-                  <code className="font-mono text-slate-900">
-                    ahmad.fauzan@stitdarulilmi.ac.id
-                  </code>
-                  ) & Mahasiswa (
-                  <code className="font-mono text-slate-900">
-                    rizky.pratama@stitdarulilmi.ac.id
-                  </code>
-                  ) untuk uji coba multi-peran.
-                </span>
-              </label>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-2.5 px-4 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition-colors disabled:opacity-60"
-              >
-                {loading ? 'Mengaktifkan...' : 'Aktifkan & Masuk sebagai Admin'}
-              </button>
-            </form>
-          )}
-
-          {mode === 'login' && (
-            <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   Email Kampus / NIM / NIDN
@@ -288,9 +119,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
                 {loading ? 'Memverifikasi...' : 'Masuk ke Portal SIAKAD'}
               </button>
 
-            </form>
-          )}
-
+          </form>
         </div>
       </div>
     </div>
