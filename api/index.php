@@ -34,6 +34,28 @@ function requireAvailableProdi(array $item, string $key): void {
 }
 $method=$_SERVER['REQUEST_METHOD']??'GET'; $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)?:'/'; $path=preg_replace('#^.*/api(?=/|$)#','',$path); if($path==='')$path='/'; $d=state($pdo); $b=body();
 if($path==='/auth/status' && $method==='GET') { $admin=false;$sample=false;foreach($d['users'] as $u){if(($u['role']??'')==='admin'&&!empty($u['passwordHash']))$admin=true;elseif(!empty($u['passwordHash']))$sample=true;} out(['adminClaimed'=>!empty($d['adminClaimed'])||$admin,'envPasscodeConfigured'=>false,'sampleAccountsReady'=>$sample]); }
+if($path==='/auth/recover-admin' && $method==='POST') {
+  // Pemulihan darurat satu kali untuk mengaktifkan kembali akun admin yang sudah ada.
+  // Kunci rahasia acak disimpan sebagai hash; pemulihan otomatis terkunci setelah berhasil.
+  $recoveryKey=(string)($b['recoveryKey']??'');
+  $recoveryEmail=strtolower(trim((string)($b['email']??'')));
+  $expectedRecoveryHash='88e5eb1ca511077895771da3f362b3ee9f02320d4122ca42ecb78b9b6bf45ab0';
+  if(!hash_equals($expectedRecoveryHash,hash('sha256',$recoveryKey))) out(['error'=>'Kode pemulihan tidak valid.'],403);
+  if(!empty($d['adminRecoveryUsed'])) out(['error'=>'Kode pemulihan darurat sudah pernah digunakan.'],410);
+  if(!filter_var($recoveryEmail,FILTER_VALIDATE_EMAIL)) out(['error'=>'Masukkan email akun administrator yang benar.'],400);
+  $adminIndex=null;
+  foreach(($d['users']??[]) as $i=>$account) {
+    if(($account['role']??'')==='admin' && strtolower((string)($account['email']??''))===$recoveryEmail) { $adminIndex=$i; break; }
+  }
+  if($adminIndex===null) out(['error'=>'Akun administrator dengan email tersebut tidak ditemukan.'],404);
+  if(!empty($d['users'][$adminIndex]['active'])) out(['error'=>'Akun administrator sudah aktif. Tidak diperlukan pemulihan.'],409);
+  $d['users'][$adminIndex]['active']=true;
+  $d['adminClaimed']=true;
+  $d['adminRecoveryUsed']=true;
+  saveState($pdo,$d);
+  $admin=$d['users'][$adminIndex];
+  out(['token'=>issueToken($pdo,(string)$admin['id']),'user'=>safeUser($admin),'message'=>'Akun administrator berhasil diaktifkan kembali.']);
+}
 if($path==='/auth/bootstrap-admin' && $method==='POST') { foreach($d['users'] as $u) if(($u['role']??'')==='admin'&&!empty($u['passwordHash'])) out(['error'=>'Administrator sudah dibuat. Silakan login.'],409); $name=trim($b['name']??'');$email=strtolower(trim($b['email']??''));$pass=$b['password']??''; if($name===''||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($pass)<6)out(['error'=>'Nama, email valid, dan kata sandi minimal 6 karakter wajib diisi.'],400); foreach($d['users'] as $u)if(strtolower($u['email']??'')===$email)out(['error'=>'Email sudah digunakan.'],409);$u=['id'=>'usr-adm-'.bin2hex(random_bytes(4)),'email'=>$email,'name'=>$name,'role'=>'admin','active'=>true,'createdAt'=>date(DATE_ATOM),'passwordHash'=>password_hash($pass,PASSWORD_DEFAULT)];array_unshift($d['users'],$u);$d['adminClaimed']=true;saveState($pdo,$d);$token=issueToken($pdo,$u['id']);out(['token'=>$token,'user'=>safeUser($u)],201); }
 if($path==='/auth/login' && $method==='POST') { $id=strtolower(trim($b['identifier']??''));$pass=$b['password']??'';if($id===''||$pass==='')out(['error'=>'Email / NIM / NIDN dan kata sandi wajib diisi.'],400);$found=null;foreach($d['users'] as $u){$matches=strtolower($u['email']??'')===$id || strtolower($u['username']??'')===$id; if(!$matches && ($u['role']??'')==='mahasiswa')foreach($d['students'] as $s)if(strtolower($s['nim']??'')===$id&&($s['userId']??'')===($u['id']??''))$matches=true; if(!$matches && ($u['role']??'')==='dosen')foreach($d['lecturers'] as $l)if(strtolower($l['nidn']??'')===$id&&($l['userId']??'')===($u['id']??''))$matches=true; if($matches){$found=$u;break;}} if(!$found||empty($found['passwordHash'])||!password_verify($pass,$found['passwordHash']))out(['error'=>'Kredensial tidak valid atau kata sandi salah.'],401);if(empty($found['active']))out(['error'=>'Akun dinonaktifkan administrator.'],403);out(['token'=>issueToken($pdo,$found['id']),'user'=>safeUser($found)]); }
 if($path==='/auth/me' && $method==='GET') { $u=requireUser($pdo,$d);out(['user'=>$u]); }
