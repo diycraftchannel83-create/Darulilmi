@@ -280,6 +280,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [lecTelepon, setLecTelepon] = useState('');
   const [lecProdi, setLecProdi] = useState(PRODI_OPTIONS[0]);
   const [lecJabatan, setLecJabatan] = useState('Dosen Tetap');
+  const [lecIsDosenPA, setLecIsDosenPA] = useState(false);
   const [lecAlamat, setLecAlamat] = useState<CascadingAddress>(DEFAULT_ADDRESS);
   const [lecPendidikan, setLecPendidikan] = useState<LecturerEducation>(EMPTY_EDUCATION);
   const [lecPhotoUrl, setLecPhotoUrl] = useState('');
@@ -705,6 +706,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       setLecTelepon(l.telepon);
       setLecProdi('Manajemen Pendidikan Islam (MPI)');
       setLecJabatan(l.jabatanFungsional);
+      setLecIsDosenPA(l.isDosenPA === true);
       setLecAlamat(l.alamat);
       setLecPendidikan(l.riwayatPendidikan || EMPTY_EDUCATION);
       setLecPhotoUrl(l.photoUrl || '');
@@ -725,7 +727,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       setLecEmail('');
       setLecTelepon('');
       setLecProdi(PRODI_OPTIONS[0]);
-      setLecJabatan('Lektor');
+      setLecJabatan('Dosen Tetap');
+      setLecIsDosenPA(false);
       setLecAlamat(DEFAULT_ADDRESS);
       setLecPendidikan(EMPTY_EDUCATION);
       setLecPhotoUrl('');
@@ -752,7 +755,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       telepon: lecTelepon,
       prodi: lecProdi,
       jabatanFungsional: lecJabatan,
-      isDosenPA: true,
+      isDosenPA: lecIsDosenPA,
       photoUrl: lecPhotoUrl,
       alamat: lecAlamat,
       riwayatPendidikan: lecPendidikan,
@@ -2565,6 +2568,19 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                         <option key={jabatan} value={jabatan}>{jabatan}</option>
                       ))}
                     </select>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-emerald-50/60 px-3 py-3">
+                    <input
+                      id="lecturer-is-dosen-pa"
+                      type="checkbox"
+                      checked={lecIsDosenPA}
+                      onChange={(e) => setLecIsDosenPA(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                    />
+                    <label htmlFor="lecturer-is-dosen-pa" className="cursor-pointer text-sm font-semibold text-slate-800">
+                      Dosen Pembimbing Akademik (Dosen PA)
+                      <span className="mt-0.5 block text-xs font-normal text-slate-600">Aktifkan jika dosen ini ditugaskan sebagai Dosen PA mahasiswa.</span>
+                    </label>
                   </div>
                   <div>
                     <label className="block text-xs font-medium mb-1">Telepon / WA</label>
