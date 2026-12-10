@@ -285,8 +285,20 @@ if($path==='/reports/academic'&&$method==='GET') {
    $latestKrs=$studentKrs[0]??[];
    $studentPayments=array_values(array_filter($activePayments,static fn($x)=>(string)($x['studentId']??'')===$sid));
    $paidForStudent=array_values(array_filter($studentPayments,static fn($x)=>($x['status']??'')==='lunas'));
-   $lecturerName='-';
-   foreach($lecturers as $lecturer) if((string)($lecturer['id']??'')===(string)($student['dosenPaId']??'')) { $lecturerName=(string)($lecturer['nama']??'-'); break; }
+   $lecturerName='Belum ditetapkan';
+   $assignedPaId=trim((string)($student['dosenPaId']??''));
+   foreach($lecturers as $lecturer) {
+     if($assignedPaId!=='' && trim((string)($lecturer['id']??''))===$assignedPaId) {
+       $lecturerName=trim((string)($lecturer['nama']??'-'));
+       break;
+     }
+   }
+   // Kompatibilitas data mahasiswa lama: fallback hanya jika ada tepat satu dosen
+   // yang ditandai sebagai Dosen PA, supaya tidak mengarang penugasan.
+   if($lecturerName==='Belum ditetapkan') {
+     $eligiblePa=array_values(array_filter($lecturers,static fn($lecturer)=>!empty($lecturer['isDosenPA'])));
+     if(count($eligiblePa)===1) $lecturerName=trim((string)($eligiblePa[0]['nama']??'Belum ditetapkan'));
+   }
    $address=is_array($student['alamat']??null)?$student['alamat']:[];
    $details[]=[
      'nim'=>(string)($student['nim']??''),
