@@ -111,13 +111,30 @@ export const SystemPayloadManager: React.FC = () => {
   const importSelectedBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file=event.target.files?.[0]; event.target.value=''; if(!file||!selectedKey)return;
     setError(''); setFeedback('');
-    if(file.size>6*1024*1024){setError('Ukuran file payload melebihi batas 6 MB.');return;}
+    if(file.size>100*1024*1024){setError('Ukuran file backup melebihi batas 100 MB.');return;}
     try {
-      const parsed=JSON.parse(await file.text()) as {field?:string;data?:unknown[]};
-      if(parsed.field!==selectedKey||!Array.isArray(parsed.data)) throw new Error('File JSON tidak sesuai dengan tabel yang dipilih ('+selectedKey+').');
-      if(!window.confirm('Ganti seluruh isi tabel "'+selectedKey+'" dengan file backup ini?'))return;
-      setSaving(true); await apiFetch('/api/system/payloads',{method:'PUT',body:JSON.stringify({key:selectedKey,value:parsed.data})});
-      setFeedback('Payload '+selectedKey+' berhasil dipulihkan dari file JSON terpisah.'); await loadPayloads(true);
+      let raw: unknown;
+      if(file.name.toLowerCase().endsWith('.zip')){
+        const entries=await readZip(file);
+        const entry=entries[selectedKey+'.json'];
+        if(typeof entry!=='string') throw new Error('File '+selectedKey+'.json tidak ditemukan dalam arsip ZIP.');
+        raw=JSON.parse(entry);
+      } else {
+        const parsed=JSON.parse(await file.text()) as unknown;
+        if(Array.isArray(parsed)) {
+          raw=parsed;
+        } else if(parsed && typeof parsed==='object' && !Array.isArray(parsed)) {
+          const wrapped=parsed as {field?:string;data?:unknown[]};
+          if(wrapped.field!==selectedKey || !Array.isArray(wrapped.data)) throw new Error('File JSON tidak sesuai dengan tabel yang dipilih ('+selectedKey+'). Pilih file '+selectedKey+'.json dari hasil ekstraksi ZIP, atau gunakan Import Seluruh Database untuk memulihkan ZIP.');
+          raw=wrapped.data;
+        } else {
+          throw new Error('Format file backup tidak valid. Isi file harus berupa JSON array.');
+        }
+      }
+      if(!Array.isArray(raw)) throw new Error('Isi file '+selectedKey+'.json harus berupa JSON array.');
+      if(!window.confirm('Ganti seluruh isi tabel "'+selectedKey+'" dengan data dari file backup ini?'))return;
+      setSaving(true); await apiFetch('/api/system/payloads',{method:'PUT',body:JSON.stringify({key:selectedKey,value:raw})});
+      setFeedback('Payload '+selectedKey+' berhasil dipulihkan dari backup JSON/ZIP.'); await loadPayloads(true);
     } catch(err){setError(err instanceof Error?err.message:'Gagal mengimpor payload.');} finally{setSaving(false);}
   };
 
@@ -222,7 +239,7 @@ export const SystemPayloadManager: React.FC = () => {
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={downloadSelectedBackup} disabled={!selectedKey || loading || importing} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download className="h-4 w-4" /> Backup Field JSON</button>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Upload className="h-4 w-4" /> Import Field JSON<input type="file" accept=".json,application/json" className="hidden" disabled={!selectedKey || saving || loading} onChange={(event) => void importSelectedBackup(event)} /></label>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Upload className="h-4 w-4" /> Import Field JSON<input type="file" accept=".json,.zip,application/json,application/zip" className="hidden" disabled={!selectedKey || saving || loading} onChange={(event) => void importSelectedBackup(event)} /></label>
               <button type="button" onClick={downloadBackup} disabled={!Object.keys(payloads).length || loading || importing} className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"><Download className="h-4 w-4" /> Backup Seluruh Database (ZIP)</button>
               <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50 ${importing || loading ? 'pointer-events-none opacity-50' : ''}`}>
                 <Upload className="h-4 w-4" /> {importing ? 'Mengimpor...' : 'Import Seluruh Database'}
