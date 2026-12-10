@@ -100,5 +100,99 @@ if(preg_match('#^/pmb/([^/]+)/status$#',$path,$m)&&$method==='POST') { requireRo
 if(preg_match('#^/krs/([^/]+)/validate$#',$path,$m)&&$method==='POST') { requireRole($u,['admin','dosen']); foreach($d['krs'] as &$k)if(($k['id']??'')===$m[1]) { if(($u['role']??'')==='dosen'&&($k['dosenPaId']??'')!==($u['linkedProfileId']??''))out(['error'=>'Anda bukan Dosen PA mahasiswa ini.'],403);$decision=$b['decision']??'';if(!in_array($decision,['disetujui','ditolak'],true))out(['error'=>'Keputusan harus disetujui atau ditolak.'],400);$k['status']=$decision;$k['catatanPA']=trim($b['catatanPA']??'')?:($decision==='disetujui'?'KRS disetujui oleh Dosen PA.':'KRS ditolak.');$k['validatedAt']=date(DATE_ATOM);$k['validatedBy']=$u['name'];saveState($pdo,$d);out(['krs'=>$k]);}unset($k);out(['error'=>'KRS tidak ditemukan.'],404); }
 if($path==='/krs/admin'&&$method==='POST') { requireRole($u,['admin']);$item=$b;if(empty($item['id']))$item['id']=newId('krs');$d['krs'][]=$item;saveState($pdo,$d);out(['krs'=>$item],201); }
 if($path==='/krs/submit'&&$method==='POST') { $studentId=($u['role']??'')==='mahasiswa'?($u['linkedProfileId']??''):($b['studentId']??'');$stu=null;foreach($d['students'] as $x)if(($x['id']??'')===$studentId)$stu=$x;if(!$stu)out(['error'=>'Profil mahasiswa tidak ditemukan.'],404);$ids=$b['courseIds']??[];if(!is_array($ids)||!count($ids))out(['error'=>'Pilih minimal satu mata kuliah.'],400);$item=['id'=>newId('krs'),'studentId'=>$studentId,'nim'=>$stu['nim']??'','studentName'=>$stu['nama']??'','prodi'=>$stu['prodi']??'','dosenPaId'=>$stu['dosenPaId']??'','semester'=>$stu['semesterAktif']??1,'tahunAkademik'=>$d['tahunAkademikAktif'],'courseIds'=>$ids,'totalSks'=>0,'status'=>'menunggu_pa','submittedAt'=>date(DATE_ATOM),'catatanPA'=>'Menunggu validasi Dosen PA.'];$d['krs'][]=$item;saveState($pdo,$d);out(['krs'=>$item],201); }
-if($path==='/reports/academic'&&$method==='GET') { requireRole($u,['admin']);out(['totalMahasiswa'=>count($d['students']),'totalDosen'=>count($d['lecturers']),'totalMataKuliah'=>count($d['courses']),'totalKrs'=>count($d['krs']),'totalPembayaran'=>count($d['payments']),'totalPendaftar'=>count($d['pmbApplications'])]); }
+if($path==='/reports/academic'&&$method==='GET') {
+ requireRole($u,['admin']);
+ // Build the full report contract consumed by the dashboard and PDF/Excel exports.
+ $students=is_array($d['students']??null)?$d['students']:[];
+ $lecturers=is_array($d['lecturers']??null)?$d['lecturers']:[];
+ $courses=is_array($d['courses']??null)?$d['courses']:[];
+ $krsRows=is_array($d['krs']??null)?$d['krs']:[];
+ $payments=is_array($d['payments']??null)?$d['payments']:[];
+ $programs=is_array($d['prodiList']??null)?$d['prodiList']:[];
+ $activeYear=(string)($d['tahunAkademikAktif']??'');
+ $inActiveYear=static function(array $row) use ($activeYear): bool {
+   $year=(string)($row['tahunAkademik']??'');
+   return $activeYear==='' || $year==='' || $year===$activeYear;
+ };
+ $activeKrs=array_values(array_filter($krsRows,static fn($row)=>is_array($row)&&$inActiveYear($row)));
+ $activePayments=array_values(array_filter($payments,static fn($row)=>is_array($row)&&$inActiveYear($row)));
+ $sum=static function(array $rows,string $key): float {
+   $total=0.0; foreach($rows as $row) $total+=(float)($row[$key]??0); return $total;
+ };
+ $average=static function(array $rows,string $key): float {
+   if(!$rows)return 0.0; return array_sum(array_map(static fn($row)=>(float)($row[$key]??0),$rows))/count($rows);
+ };
+ $approved=count(array_filter($activeKrs,static fn($x)=>($x['status']??'')==='disetujui'));
+ $pending=count(array_filter($activeKrs,static fn($x)=>($x['status']??'')==='menunggu_pa'));
+ $rejected=count(array_filter($activeKrs,static fn($x)=>($x['status']??'')==='ditolak'));
+ $paidRows=array_values(array_filter($activePayments,static fn($x)=>($x['status']??'')==='lunas'));
+ $totalUkt=$sum($activePayments,'nominal');
+ $paidUkt=$sum($paidRows,'nominal');
+ $avgIpk=$average($students,'ipkKumulatif');
+ $details=[];
+ foreach($students as $student) {
+   if(!is_array($student))continue;
+   $sid=(string)($student['id']??'');
+   $studentKrs=array_values(array_filter($activeKrs,static fn($x)=>(string)($x['studentId']??'')===$sid));
+   usort($studentKrs,static fn($a,$b)=>strcmp((string)($b['submittedAt']??''),(string)($a['submittedAt']??'')));
+   $latestKrs=$studentKrs[0]??[];
+   $studentPayments=array_values(array_filter($activePayments,static fn($x)=>(string)($x['studentId']??'')===$sid));
+   $paidForStudent=array_values(array_filter($studentPayments,static fn($x)=>($x['status']??'')==='lunas'));
+   $lecturerName='-';
+   foreach($lecturers as $lecturer) if((string)($lecturer['id']??'')===(string)($student['dosenPaId']??'')) { $lecturerName=(string)($lecturer['nama']??'-'); break; }
+   $address=is_array($student['alamat']??null)?$student['alamat']:[];
+   $details[]=[
+     'nim'=>(string)($student['nim']??''),
+     'nama'=>(string)($student['nama']??''),
+     'prodi'=>(string)($student['prodi']??'-'),
+     'semesterAktif'=>(int)($student['semesterAktif']??1),
+     'ipsSebelumnya'=>(float)($student['ipsSebelumnya']??0),
+     'ipkKumulatif'=>(float)($student['ipkKumulatif']??0),
+     'totalSksLulus'=>(int)($student['totalSksLulus']??0),
+     'sksDiambil'=>(int)($latestKrs['totalSks']??0),
+     'maxSks'=>(int)($latestKrs['maxSksAllowed']??24),
+     'statusKrs'=>(string)($latestKrs['status']??'Belum Mengisi'),
+     'statusUkt'=>count($studentPayments)===0?'Belum Ada Tagihan':(count($paidForStudent)===count($studentPayments)?'Lunas':'Belum Lunas'),
+     'dosenPaNama'=>$lecturerName,
+     'kotaAsal'=>(string)($address['kabupatenKota']??$student['tempatLahir']??'-')
+   ];
+ }
+ $prodiNames=[];
+ foreach($programs as $program) if(is_array($program)&&!empty($program['nama'])) $prodiNames[(string)$program['nama']]=true;
+ foreach($students as $student) if(is_array($student)&&!empty($student['prodi'])) $prodiNames[(string)$student['prodi']]=true;
+ $prodiBreakdown=[];
+ foreach(array_keys($prodiNames) as $prodiName) {
+   $groupStudents=array_values(array_filter($students,static fn($x)=>is_array($x)&&((string)($x['prodi']??''))===$prodiName));
+   $studentIds=array_fill_keys(array_map(static fn($x)=>(string)($x['id']??''),$groupStudents),true);
+   $groupKrs=array_values(array_filter($activeKrs,static fn($x)=>isset($studentIds[(string)($x['studentId']??'')])));
+   $groupPayments=array_values(array_filter($activePayments,static fn($x)=>isset($studentIds[(string)($x['studentId']??'')])));
+   $groupPaid=array_values(array_filter($groupPayments,static fn($x)=>($x['status']??'')==='lunas'));
+   $prodiBreakdown[]=[
+     'prodi'=>$prodiName,
+     'jumlahMahasiswa'=>count($groupStudents),
+     'rataIpk'=>$average($groupStudents,'ipkKumulatif'),
+     'rataSks'=>$average($groupKrs,'totalSks'),
+     'persentaseLunasUkt'=>count($groupPayments)>0?round(count($groupPaid)/count($groupPayments)*100,1):0
+   ];
+ }
+ usort($prodiBreakdown,static fn($a,$b)=>strcmp($a['prodi'],$b['prodi']));
+ out([
+   'generatedAt'=>date(DATE_ATOM),
+   'tahunAkademikAktif'=>$activeYear,
+   'overview'=>[
+     'totalMahasiswa'=>count($students),
+     'totalDosen'=>count($lecturers),
+     'totalMataKuliah'=>count($courses),
+     'rataRataIpk'=>$avgIpk,
+     'krsDisetujui'=>$approved,
+     'krsMenunggu'=>$pending,
+     'krsDitolak'=>$rejected,
+     'uktLunasCount'=>count($paidRows),
+     'uktTotalNominal'=>$totalUkt,
+     'uktTerbayarNominal'=>$paidUkt
+   ],
+   'prodiBreakdown'=>$prodiBreakdown,
+   'studentDetails'=>$details
+ ]);
+}
 out(['error'=>'Endpoint belum tersedia pada konversi ini: '.$method.' '.$path],501);
