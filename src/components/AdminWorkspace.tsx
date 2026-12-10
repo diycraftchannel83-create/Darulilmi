@@ -220,6 +220,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [stuModalOpen, setStuModalOpen] = useState(false);
   const [editingStuId, setEditingStuId] = useState<string | null>(null);
   const [stuNim, setStuNim] = useState('');
+  const [stuUsername, setStuUsername] = useState('');
+  const [stuPassword, setStuPassword] = useState('');
+  const [stuHasAccount, setStuHasAccount] = useState(false);
   const [stuNoKK, setStuNoKK] = useState('');
   const [stuNIK, setStuNIK] = useState('');
   const [stuTahunMasuk, setStuTahunMasuk] = useState('2026');
@@ -477,6 +480,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     if (st) {
       setEditingStuId(st.id);
       setStuNim(st.nim);
+      const linkedStudentUser = users.find((account) => account.id === st.userId || account.linkedProfileId === st.id);
+      setStuHasAccount(Boolean(linkedStudentUser));
+      setStuUsername(linkedStudentUser?.username || st.nim);
+      setStuPassword('');
       setStuNoKK(st.noKK || '');
       setStuNIK(st.nik || '');
       setStuTahunMasuk(String(st.tahunMasuk ?? st.angkatan ?? '2026'));
@@ -505,6 +512,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     } else {
       setEditingStuId(null);
       setStuNim('');
+      setStuUsername('');
+      setStuPassword('');
+      setStuHasAccount(false);
       setStuNoKK('');
       setStuNIK('');
       setStuTahunMasuk('2026');
@@ -539,6 +549,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     setMasterFeedback('');
     const payload = {
       nim: stuNim,
+      username: stuUsername.trim(),
+      password: stuPassword || undefined,
       noKK: stuNoKK,
       nik: stuNIK,
       tahunMasuk: Number(stuTahunMasuk),
@@ -571,13 +583,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         method: 'PUT',
         body: JSON.stringify(payload),
       });
-      setMasterFeedback('Biodata lengkap mahasiswa & alamat berjenjang berhasil diperbarui.');
+      setMasterFeedback('Biodata mahasiswa dan akun login berhasil diperbarui.');
     } else {
       await apiFetch('/api/students', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      setMasterFeedback('Mahasiswa baru beserta biodata & alamat berjenjang berhasil ditambahkan.');
+      setMasterFeedback('Mahasiswa baru beserta akun login berhasil ditambahkan.');
     }
     setStuModalOpen(false);
     await onRefresh();
@@ -1895,6 +1907,35 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                       onChange={(e) => setStuNim(e.target.value)}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Username Login *</label>
+                    <input
+                      type="text"
+                      required
+                      autoComplete="username"
+                      value={stuUsername}
+                      onChange={(e) => setStuUsername(e.target.value.toLowerCase().replace(/\\s/g, ''))}
+                      placeholder="Contoh: 20260001"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Password Login {stuHasAccount ? '(kosongkan jika tidak diubah)' : '*'}</label>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      required={!stuHasAccount}
+                      minLength={6}
+                      value={stuPassword}
+                      onChange={(e) => setStuPassword(e.target.value)}
+                      placeholder={stuHasAccount ? 'Isi hanya jika ingin mengganti password' : 'Minimal 6 karakter'}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <p className="mt-1 text-[11px] text-slate-500">Username digunakan saat login. Password disimpan dalam bentuk hash dan tidak dapat dilihat kembali.</p>
+                  </div>
+                  <div className="sm:col-span-3 rounded-lg bg-emerald-50 border border-emerald-100 p-3 text-xs text-emerald-800">
+                    {stuHasAccount ? 'Akun mahasiswa sudah terhubung. Ubah username atau isi password baru bila ingin mengganti kredensial.' : 'Akun dashboard mahasiswa akan dibuat saat data disimpan.'}
                   </div>
                   <div>
                     <label className="block text-xs font-medium mb-1">Nama Lengkap *</label>
