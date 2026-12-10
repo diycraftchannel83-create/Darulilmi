@@ -1,5 +1,5 @@
 import logo from "../assets/images/logo.png";
-import { KeyRound, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { KeyRound, ShieldCheck, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import type { AuthUser } from '../types/siakad';
 import { apiFetch } from '../utils/apiClient';
@@ -18,7 +18,7 @@ interface AuthStatus {
 
 export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthenticated }) => {
   const [status, setStatus] = useState<AuthStatus | null>(null);
-  const [mode, setMode] = useState<'login' | 'bootstrap' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'bootstrap'>('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -31,13 +31,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
   const [adminEmail, setAdminEmail] = useState('admin@stitdarulilmi.ac.id');
   const [adminPassword, setAdminPassword] = useState('');
   const [applyToSample, setApplyToSample] = useState(true);
-
-  // Student self-registration fields
-  const [regName, setRegName] = useState('');
-  const [regNim, setRegNim] = useState('');
-  const [regEmail, setRegEmail] = useState('');
-  const [regProdi, setRegProdi] = useState('Pendidikan Agama Islam (PAI)');
-  const [regPassword, setRegPassword] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -93,32 +86,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
       onAuthenticated(res.token, res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengaktifkan akun administrator');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRegisterStudent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      const res = await apiFetch<{ token: string; user: AuthUser }>(
-        '/api/auth/register-student',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            name: regName,
-            nim: regNim,
-            email: regEmail,
-            prodi: regProdi,
-            password: regPassword,
-          }),
-        }
-      );
-      onAuthenticated(res.token, res.user);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registrasi mahasiswa gagal');
     } finally {
       setLoading(false);
     }
@@ -187,20 +154,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
               }`}
             >
               Masuk Akun
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setError('');
-              }}
-              className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                mode === 'register'
-                  ? 'bg-white text-emerald-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Aktivasi Akun Mhs
             </button>
           </div>
         </div>
@@ -335,133 +288,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
                 {loading ? 'Memverifikasi...' : 'Masuk ke Portal SIAKAD'}
               </button>
 
-              {status?.sampleAccountsReady && (
-                <div className="pt-3 border-t border-slate-200">
-                  <p className="text-xs font-medium text-slate-500 mb-2">
-                    Isi cepat ID akun sampel:
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setIdentifier('admin@stitdarulilmi.ac.id')}
-                      className="px-2.5 py-1 text-xs rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-medium"
-                    >
-                      Admin
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIdentifier('ahmad.fauzan@stitdarulilmi.ac.id')}
-                      className="px-2.5 py-1 text-xs rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-medium"
-                    >
-                      Dosen PA (Dr. Ahmad Fauzan)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIdentifier('2023101001')}
-                      className="px-2.5 py-1 text-xs rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-medium"
-                    >
-                      Mahasiswa (Rizky)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIdentifier('2023101002')}
-                      className="px-2.5 py-1 text-xs rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-medium"
-                    >
-                      Mahasiswa (Siti)
-                    </button>
-                  </div>
-                </div>
-              )}
             </form>
           )}
 
-          {mode === 'register' && (
-            <form onSubmit={handleRegisterStudent} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Nama Lengkap
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={regName}
-                  onChange={(e) => setRegName(e.target.value)}
-                  placeholder="Nama lengkap sesuai ijazah"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">NIM</label>
-                  <input
-                    type="text"
-                    required
-                    value={regNim}
-                    onChange={(e) => setRegNim(e.target.value)}
-                    placeholder="2026101099"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Program Studi
-                  </label>
-                  <select
-                    value={regProdi}
-                    onChange={(e) => setRegProdi(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                  >
-                    <option value="Pendidikan Agama Islam (PAI)">
-                      Pendidikan Agama Islam (PAI)
-                    </option>
-                    <option value="Manajemen Pendidikan Islam (MPI)">
-                      Manajemen Pendidikan Islam (MPI)
-                    </option>
-                    <option value="Pendidikan Guru Madrasah Ibtidaiyah (PGMI)">
-                      Pendidikan Guru Madrasah Ibtidaiyah (PGMI)
-                    </option>
-                    <option value="Pendidikan Islam Anak Usia Dini (PIAUD)">
-                      Pendidikan Islam Anak Usia Dini (PIAUD)
-                    </option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Email Mahasiswa
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={regEmail}
-                  onChange={(e) => setRegEmail(e.target.value)}
-                  placeholder="nama@stitdarulilmi.ac.id"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Kata Sandi (Min. 6 Karakter)
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={regPassword}
-                  onChange={(e) => setRegPassword(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition-colors disabled:opacity-60"
-              >
-                <UserPlus className="w-4 h-4" />
-                {loading ? 'Mendaftarkan...' : 'Daftar & Masuk sebagai Mahasiswa'}
-              </button>
-            </form>
-          )}
+}
         </div>
       </div>
     </div>
