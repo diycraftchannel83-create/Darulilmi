@@ -6,6 +6,48 @@ type PayloadMap = Record<string, unknown[]>;
 
 const formatCount = (value: unknown[]) => value.length.toLocaleString('id-ID');
 
+const crc32 = (bytes: Uint8Array) => {
+  let crc = 0xffffffff;
+  for (const byte of bytes) { crc ^= byte; for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0); }
+  return (crc ^ 0xffffffff) >>> 0;
+};
+const makeZip = (files: Record<string, string>) => {
+  const encoder = new TextEncoder(); const local: Uint8Array[] = []; const central: Uint8Array[] = []; let offset = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const n = encoder.encode(name); const data = encoder.encode(content); const crc = crc32(data);
+    const h = new Uint8Array(30+n.length); const v = new DataView(h.buffer);
+    v.setUint32(0,0x04034b50,true); v.setUint16(4,20,true); v.setUint16(6,0x0800,true); v.setUint16(8,0,true);
+    v.setUint32(14,crc,true); v.setUint32(18,data.length,true); v.setUint32(22,data.length,true); v.setUint16(26,n.length,true); h.set(n,30);
+    local.push(h,data);
+    const c = new Uint8Array(46+n.length); const cv = new DataView(c.buffer);
+    cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); cv.setUint16(6,20,true); cv.setUint16(8,0x0800,true); cv.setUint16(10,0,true);
+    cv.setUint32(16,crc,true); cv.setUint32(20,data.length,true); cv.setUint32(24,data.length,true); cv.setUint16(28,n.length,true); cv.setUint32(42,offset,true); c.set(n,46);
+    central.push(c); offset += h.length+data.length;
+  }
+  const centralSize = central.reduce((sum,x)=>sum+x.length,0); const end = new Uint8Array(22); const ev = new DataView(end.buffer);
+  ev.setUint32(0,0x06054b50,true); ev.setUint16(8,central.length,true); ev.setUint16(10,central.length,true); ev.setUint32(12,centralSize,true); ev.setUint32(16,offset,true);
+  const all = new Uint8Array(offset+centralSize+22); let pos=0;
+  for (const part of [...local,...central,end]) { all.set(part,pos); pos+=part.length; }
+  return all;
+};
+const readZip = async (file: File): Promise<Record<string,string>> => {
+  const bytes = new Uint8Array(await file.arrayBuffer()); const view = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  let end=-1; for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--) if(view.getUint32(i,true)===0x06054b50){end=i;break;}
+  if(end<0) throw new Error('Struktur ZIP tidak valid.');
+  const count=view.getUint16(end+10,true); let pos=view.getUint32(end+16,true); const decoder=new TextDecoder(); const files:Record<string,string>={};
+  for(let i=0;i<count;i++){
+    if(view.getUint32(pos,true)!==0x02014b50) throw new Error('Daftar file ZIP rusak.');
+    const method=view.getUint16(pos+10,true); const size=view.getUint32(pos+20,true); const nl=view.getUint16(pos+28,true); const el=view.getUint16(pos+30,true); const cl=view.getUint16(pos+32,true); const localOffset=view.getUint32(pos+42,true);
+    const name=decoder.decode(bytes.subarray(pos+46,pos+46+nl)); if(method!==0) throw new Error('ZIP harus menggunakan format backup SIAKAD tanpa kompresi.');
+    const lnl=view.getUint16(localOffset+26,true); const lel=view.getUint16(localOffset+28,true); const start=localOffset+30+lnl+lel;
+    files[name]=decoder.decode(bytes.subarray(start,start+size)); pos+=46+nl+el+cl;
+  }
+  return files;
+};
+const downloadText = (name: string, content: string, type='application/json;charset=utf-8') => {
+  const url=URL.createObjectURL(new Blob([content],{type})); const a=document.createElement('a'); a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url);
+};
+
 export const SystemPayloadManager: React.FC = () => {
   const [payloads, setPayloads] = useState<PayloadMap>({});
   const [selectedKey, setSelectedKey] = useState('');
@@ -54,52 +96,55 @@ export const SystemPayloadManager: React.FC = () => {
     setError('');
   };
 
+  const downloadSelectedBackup = () => {
+    if (!selectedKey) return;
+    downloadText('siakad-' + selectedKey + '.json', JSON.stringify({ format:'siakad-payload-field', field:selectedKey, exportedAt:new Date().toISOString(), data:payloads[selectedKey] }, null, 2));
+  };
+
   const downloadBackup = () => {
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), payloads }, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'siakad-payload-backup.json';
-    anchor.click();
-    URL.revokeObjectURL(url);
+    const files:Record<string,string> = { 'manifest.json':JSON.stringify({format:'siakad-payload-archive',version:1,exportedAt:new Date().toISOString(),fields:Object.keys(payloads).sort()},null,2) };
+    for(const [key,value] of Object.entries(payloads)) files[key+'.json']=JSON.stringify(value,null,2);
+    const zip=makeZip(files); const url=URL.createObjectURL(new Blob([zip],{type:'application/zip'}));
+    const anchor=document.createElement('a'); anchor.href=url; anchor.download='siakad-backup-seluruh-database.zip'; anchor.click(); URL.revokeObjectURL(url);
+  };
+
+  const importSelectedBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file=event.target.files?.[0]; event.target.value=''; if(!file||!selectedKey)return;
+    setError(''); setFeedback('');
+    if(file.size>6*1024*1024){setError('Ukuran file payload melebihi batas 6 MB.');return;}
+    try {
+      const parsed=JSON.parse(await file.text()) as {field?:string;data?:unknown[]};
+      if(parsed.field!==selectedKey||!Array.isArray(parsed.data)) throw new Error('File JSON tidak sesuai dengan tabel yang dipilih ('+selectedKey+').');
+      if(!window.confirm('Ganti seluruh isi tabel "'+selectedKey+'" dengan file backup ini?'))return;
+      setSaving(true); await apiFetch('/api/system/payloads',{method:'PUT',body:JSON.stringify({key:selectedKey,value:parsed.data})});
+      setFeedback('Payload '+selectedKey+' berhasil dipulihkan dari file JSON terpisah.'); await loadPayloads(true);
+    } catch(err){setError(err instanceof Error?err.message:'Gagal mengimpor payload.');} finally{setSaving(false);}
   };
 
   const importBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    setError('');
-    setFeedback('');
-    if (file.size > 20 * 1024 * 1024) {
-      setError('Ukuran file cadangan melebihi batas 20 MB.');
-      return;
-    }
-    let backup: { payloads?: PayloadMap };
+    const file=event.target.files?.[0]; event.target.value=''; if(!file)return;
+    setError(''); setFeedback('');
+    if(file.size>100*1024*1024){setError('Ukuran arsip ZIP melebihi batas 100 MB.');return;}
+    let backupPayloads:PayloadMap;
     try {
-      backup = JSON.parse(await file.text()) as { payloads?: PayloadMap };
-    } catch {
-      setError('File cadangan bukan JSON yang valid atau rusak.');
-      return;
-    }
-    if (!backup.payloads || typeof backup.payloads !== 'object' || Array.isArray(backup.payloads)) {
-      setError('Struktur file tidak dikenali. Pilih file backup SIAKAD yang dibuat dari menu ini.');
-      return;
-    }
-    const tableCount = Object.keys(backup.payloads).length;
-    if (!window.confirm('IMPORT SELURUH DATABASE?\\n\\n' + tableCount + ' tabel payload akan diganti dengan isi file "' + file.name + '". Data terbaru di website akan tertimpa. Hash kata sandi akun yang sudah ada akan dipertahankan. Pastikan Anda sudah mengunduh backup kondisi saat ini.')) return;
+      if(file.name.toLowerCase().endsWith('.zip')){
+        const entries=await readZip(file); const manifest=JSON.parse(entries['manifest.json']||'{}') as {format?:string;fields?:string[]};
+        if(manifest.format!=='siakad-payload-archive'||!Array.isArray(manifest.fields))throw new Error('Manifest ZIP bukan arsip backup SIAKAD yang valid.');
+        backupPayloads={};
+        for(const key of manifest.fields){const content=entries[key+'.json'];if(typeof content!=='string')throw new Error('File payload '+key+'.json tidak ditemukan dalam ZIP.');const value=JSON.parse(content);if(!Array.isArray(value))throw new Error('Isi '+key+'.json harus berupa array.');backupPayloads[key]=value;}
+      } else {
+        const legacy=JSON.parse(await file.text()) as {payloads?:PayloadMap};
+        if(!legacy.payloads||typeof legacy.payloads!=='object'||Array.isArray(legacy.payloads))throw new Error('Pilih arsip ZIP SIAKAD atau backup JSON lama yang valid.');
+        backupPayloads=legacy.payloads;
+      }
+    } catch(err){setError(err instanceof Error?err.message:'Arsip backup rusak atau tidak valid.');return;}
+    const tableCount=Object.keys(backupPayloads).length;
+    if(!window.confirm('IMPORT SELURUH DATABASE?\\n\\n'+tableCount+' file payload JSON terpisah akan dipulihkan dari "'+file.name+'". Data terbaru pada tabel tersebut akan tertimpa. Hash kata sandi akun yang sudah ada tetap dipertahankan.'))return;
     setImporting(true);
-    try {
-      const result = await apiFetch<{ message?: string; tables?: number }>('/api/system/payloads/import', {
-        method: 'POST',
-        body: JSON.stringify({ payloads: backup.payloads }),
-      });
-      setFeedback(result?.message || 'Pemulihan seluruh payload database berhasil.');
-      await loadPayloads(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengimpor cadangan database.');
-    } finally {
-      setImporting(false);
-    }
+    try{
+      const result=await apiFetch<{message?:string;tables?:number}>('/api/system/payloads/import',{method:'POST',body:JSON.stringify({payloads:backupPayloads})});
+      setFeedback(result?.message||'Seluruh payload berhasil dipulihkan dari arsip ZIP.'); await loadPayloads(false);
+    }catch(err){setError(err instanceof Error?err.message:'Gagal mengimpor arsip backup.');}finally{setImporting(false);}
   };
 
   const savePayload = async () => {
@@ -176,10 +221,12 @@ export const SystemPayloadManager: React.FC = () => {
               <p className="text-xs text-slate-500">{selectedKey ? formatCount(payloads[selectedKey] || []) + ' baris data' : 'Pilih tabel di sebelah kiri.'}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={downloadBackup} disabled={!Object.keys(payloads).length || loading || importing} className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"><Download className="h-4 w-4" /> Backup Seluruh Database</button>
+              <button type="button" onClick={downloadSelectedBackup} disabled={!selectedKey || loading || importing} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download className="h-4 w-4" /> Backup Field JSON</button>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Upload className="h-4 w-4" /> Import Field JSON<input type="file" accept=".json,application/json" className="hidden" disabled={!selectedKey || saving || loading} onChange={(event) => void importSelectedBackup(event)} /></label>
+              <button type="button" onClick={downloadBackup} disabled={!Object.keys(payloads).length || loading || importing} className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"><Download className="h-4 w-4" /> Backup Seluruh Database (ZIP)</button>
               <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50 ${importing || loading ? 'pointer-events-none opacity-50' : ''}`}>
                 <Upload className="h-4 w-4" /> {importing ? 'Mengimpor...' : 'Import Seluruh Database'}
-                <input type="file" accept=".json,application/json" className="hidden" disabled={importing || loading} onChange={(event) => void importBackup(event)} />
+                <input type="file" accept=".zip,.json,application/zip,application/json" className="hidden" disabled={importing || loading} onChange={(event) => void importBackup(event)} />
               </label>
               <button type="button" onClick={() => selectTable(selectedKey)} disabled={!selectedKey} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Batalkan Edit</button>
               <button type="button" onClick={() => void savePayload()} disabled={!selectedKey || saving || loading} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Menyimpan...' : 'Simpan Tabel'}</button>
@@ -188,14 +235,14 @@ export const SystemPayloadManager: React.FC = () => {
 
           <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>Editor lanjutan JSON. Jangan menghapus field <strong>id</strong> atau mengubah relasi seperti <strong>studentId</strong>, <strong>userId</strong>, dan <strong>dosenPaId</strong> tanpa memahami dampaknya. Gunakan Backup Seluruh Database sebelum melakukan import. Import akan mengganti seluruh tabel payload sekaligus.</p>
+            <p>Editor lanjutan JSON. Jangan menghapus field <strong>id</strong> atau mengubah relasi seperti <strong>studentId</strong>, <strong>userId</strong>, dan <strong>dosenPaId</strong> tanpa memahami dampaknya. Setiap field dapat dicadangkan atau dipulihkan sebagai JSON terpisah. Backup seluruh database menggabungkan semua file JSON field ke dalam satu arsip ZIP; import ZIP memulihkan semuanya sekaligus.</p>
           </div>
 
           {feedback && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">{feedback}</p>}
           {error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">{error}</p>}
 
           <textarea value={jsonText} onChange={(event) => setJsonText(event.target.value)} spellCheck={false} disabled={!selectedKey || loading} aria-label="Editor JSON payload" className="min-h-[520px] w-full resize-y rounded-lg border border-slate-300 bg-slate-950 p-4 font-mono text-xs leading-5 text-emerald-100 outline-none focus:border-emerald-500 disabled:opacity-50" />
-          <p className="text-[11px] text-slate-500">Terakhir dimuat: {generatedAt ? new Date(generatedAt).toLocaleString('id-ID') : '—'} · Batas ukuran satu tabel: 5 MB.</p>
+          <p className="text-[11px] text-slate-500">Terakhir dimuat: {generatedAt ? new Date(generatedAt).toLocaleString('id-ID') : '—'} · Setiap field disimpan sebagai file JSON tersendiri di dalam arsip ZIP. Batas ukuran payload per field: 5 MB.</p>
         </div>
       </div>
     </section>
