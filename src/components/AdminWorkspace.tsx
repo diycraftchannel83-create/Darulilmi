@@ -159,6 +159,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     uktTotalNominal: 0,
   };
 
+  const safeProdiBreakdown = Array.isArray(report?.prodiBreakdown) ? report.prodiBreakdown : [];
+
   const prodiOptions = useMemo(
     () => (prodiList.length > 0 ? prodiList.map((p) => p.nama) : PRODI_OPTIONS),
     [prodiList]
@@ -750,7 +752,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {report.prodiBreakdown.map((p) => (
+                  {safeProdiBreakdown.map((p) => (
                     <tr key={p.prodi} className="hover:bg-slate-50">
                       <td className="py-3 px-4 font-semibold text-slate-900">{p.prodi}</td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums">
@@ -784,7 +786,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-700"
                 >
                   <option value="Semua">Semua Prodi</option>
-                  {report.prodiBreakdown.map((p) => (
+                  {safeProdiBreakdown.map((p) => (
                     <option key={p.prodi} value={p.prodi}>
                       {p.prodi}
                     </option>
