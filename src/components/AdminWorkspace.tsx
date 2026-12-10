@@ -50,6 +50,7 @@ import { OnlineLibraryPanel } from './OnlineLibraryPanel';
 import { PhotoUploadField, processArticleCoverFile } from './PhotoUploadField';
 import { PmbViewerPanel } from './PmbViewerPanel';
 import { RichTextEditor } from './RichTextEditor';
+import { SystemPayloadManager } from './SystemPayloadManager';
 
 export type AdminTab =
   | 'rekapitulasi'
@@ -58,7 +59,8 @@ export type AdminTab =
   | 'artikel'
   | 'notifikasi'
   | 'pengguna'
-  | 'master_data';
+  | 'master_data'
+  | 'sistem';
 
 interface AdminWorkspaceProps {
   activeTab: AdminTab;
@@ -1693,6 +1695,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           </div>
         </div>
       )}
+
+      {activeTab === 'sistem' && <SystemPayloadManager />}
 
       {activeTab === 'master_data' && (
         <div className="space-y-6">
