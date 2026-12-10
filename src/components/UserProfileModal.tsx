@@ -49,7 +49,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   if (target.type === 'student') {
     const s = target.student;
-    const dosenPa = lecturers.find((l) => l.id === s.dosenPaId) || null;
+    const assignedDosenPaId = String(s.dosenPaId ?? '').trim();
+    const dosenPa =
+      lecturers.find((l) => String(l.id ?? '').trim() === assignedDosenPaId) ||
+      (() => {
+        // Data lama mungkin belum menyimpan dosenPaId. Gunakan fallback hanya jika
+        // tepat satu dosen aktif ditandai sebagai Dosen PA agar tidak salah menunjuk.
+        const eligible = lecturers.filter((lecturer) => lecturer.isDosenPA);
+        return eligible.length === 1 ? eligible[0] : null;
+      })();
 
     return (
       <div
