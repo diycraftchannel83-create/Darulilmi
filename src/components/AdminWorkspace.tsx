@@ -253,6 +253,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [lecModalOpen, setLecModalOpen] = useState(false);
   const [editingLecId, setEditingLecId] = useState<string | null>(null);
   const [lecNidn, setLecNidn] = useState('');
+  const [lecUsername, setLecUsername] = useState('');
+  const [lecPassword, setLecPassword] = useState('');
+  const [lecHasAccount, setLecHasAccount] = useState(false);
   const [lecNoKK, setLecNoKK] = useState('');
   const [lecNIK, setLecNIK] = useState('');
   const [lecNama, setLecNama] = useState('');
@@ -599,6 +602,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     if (l) {
       setEditingLecId(l.id);
       setLecNidn(l.nidn);
+      const linkedLecturerUser = users.find((account) => account.id === l.userId || account.linkedProfileId === l.id);
+      setLecHasAccount(Boolean(linkedLecturerUser));
+      setLecUsername(linkedLecturerUser?.username || l.nidn);
+      setLecPassword('');
       setLecNoKK(l.noKK || '');
       setLecNIK(l.nik || '');
       setLecNama(l.nama);
@@ -617,6 +624,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     } else {
       setEditingLecId(null);
       setLecNidn('');
+      setLecUsername('');
+      setLecPassword('');
+      setLecHasAccount(false);
       setLecNoKK('');
       setLecNIK('');
       setLecNama('');
@@ -641,6 +651,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     setMasterFeedback('');
     const payload = {
       nidn: lecNidn,
+      username: lecUsername.trim(),
+      password: lecPassword || undefined,
       noKK: lecNoKK,
       nik: lecNIK,
       nama: lecNama,
@@ -663,13 +675,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         method: 'PUT',
         body: JSON.stringify(payload),
       });
-      setMasterFeedback('Data dosen, alamat berjenjang, & riwayat pendidikan SMA–S3 diperbarui.');
+      setMasterFeedback('Data dosen dan akun login, alamat berjenjang, serta riwayat pendidikan SMA–S3 berhasil diperbarui.');
     } else {
       await apiFetch('/api/lecturers', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      setMasterFeedback('Dosen baru beserta riwayat pendidikan SMA–S3 berhasil ditambahkan.');
+      setMasterFeedback('Dosen baru beserta akun login dan riwayat pendidikan SMA–S3 berhasil ditambahkan.');
     }
     setLecModalOpen(false);
     await onRefresh();
@@ -2223,6 +2235,18 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   <div>
                     <label className="block text-xs font-medium mb-1">NIK</label>
                     <input type="text" inputMode="numeric" maxLength={16} value={lecNIK} onChange={(e) => setLecNIK(e.target.value.replace(/\D/g, ''))} placeholder="16 digit NIK" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Username Login *</label>
+                    <input type="text" required autoComplete="username" value={lecUsername} onChange={(e) => setLecUsername(e.target.value.toLowerCase().replace(/\\s/g, ''))} placeholder="Contoh: NIDN atau username dosen" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Password Login {lecHasAccount ? '(kosongkan jika tidak diubah)' : '*'}</label>
+                    <input type="password" autoComplete="new-password" required={!lecHasAccount} minLength={6} value={lecPassword} onChange={(e) => setLecPassword(e.target.value)} placeholder={lecHasAccount ? 'Isi jika ingin mengganti password' : 'Minimal 6 karakter'} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                    <p className="mt-1 text-[11px] text-slate-500">Password disimpan dalam bentuk hash dan tidak dapat dilihat kembali.</p>
+                  </div>
+                  <div className="sm:col-span-3 rounded-lg bg-emerald-50 border border-emerald-100 p-3 text-xs text-emerald-800">
+                    {lecHasAccount ? 'Akun dosen sudah terhubung. Ubah username atau isi password baru untuk mengganti kredensial.' : 'Akun dashboard dosen akan dibuat saat data disimpan.'}
                   </div>
                   <div>
                     <label className="block text-xs font-medium mb-1">Nama Dosen *</label>
