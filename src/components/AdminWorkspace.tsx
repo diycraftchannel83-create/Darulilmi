@@ -212,6 +212,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [usrPassword, setUsrPassword] = useState('');
   const [usrLinkedId, setUsrLinkedId] = useState('');
   const [usrFeedback, setUsrFeedback] = useState('');
+  const adminAccountCount = users.filter((account) => account.role === 'admin').length;
 
   // Master Data sub-tab
   const [masterSubTab, setMasterSubTab] = useState<
@@ -496,6 +497,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   };
 
   const openEditUser = (u: AuthUser) => {
+    if (!window.confirm(`Edit akun ${u.name} (${u.email})? Form perubahan akun akan dibuka.`)) return;
     setEditingUserId(u.id);
     setUsrName(u.name);
     setUsrEmail(u.email);
@@ -541,6 +543,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   };
 
   const handleToggleUserActive = async (u: AuthUser) => {
+    const isLastAdmin = u.role === 'admin' && adminAccountCount <= 1;
+    if (isLastAdmin && u.active) {
+      setUsrFeedback('Akun Admin terakhir tidak dapat dinonaktifkan. Buat akun Admin lain terlebih dahulu.');
+      return;
+    }
+    const actionLabel = u.active ? 'menonaktifkan' : 'mengaktifkan kembali';
+    if (!window.confirm(`Yakin ingin ${actionLabel} akun ${u.name} (${u.email})?`)) return;
     setUsrFeedback('');
     try {
       await apiFetch(`/api/users/${u.id}`, {
@@ -554,6 +563,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   };
 
   const handleDeleteUser = async (id: string) => {
+    const target = users.find((account) => account.id === id);
+    if (!target) return;
+    if (target.role === 'admin' && adminAccountCount <= 1) {
+      setUsrFeedback('Akun Admin terakhir tidak dapat dihapus. Buat akun Admin lain terlebih dahulu.');
+      return;
+    }
+    if (!window.confirm(`HAPUS akun ${target.name} (${target.email}) secara permanen? Tindakan ini tidak dapat dibatalkan.`)) return;
     setUsrFeedback('');
     try {
       await apiFetch(`/api/users/${id}`, { method: 'DELETE' });
@@ -1545,6 +1561,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   </label>
                   <select
                     value={usrRole}
+                    disabled={Boolean(editingUserId && adminAccountCount <= 1 && users.some((account) => account.id === editingUserId && account.role === 'admin'))}
                     onChange={(e) => setUsrRole(e.target.value as UserRole)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
                   >
@@ -1672,8 +1689,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                       <td className="py-3 px-4 text-xs font-semibold">
                         <button
                           type="button"
+                          disabled={u.role === 'admin' && adminAccountCount <= 1 && u.active}
+                          title={u.role === 'admin' && adminAccountCount <= 1 && u.active ? 'Admin terakhir tidak dapat dinonaktifkan' : undefined}
                           onClick={() => handleToggleUserActive(u)}
-                          className={u.active ? 'text-emerald-700' : 'text-red-600'}
+                          className={`${u.active ? 'text-emerald-700' : 'text-red-600'} disabled:opacity-40 disabled:cursor-not-allowed` }
                         >
                           {u.active ? 'Aktif' : 'Nonaktif'}
                         </button>
@@ -1688,8 +1707,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                         </button>
                         <button
                           type="button"
+                          disabled={u.role === 'admin' && adminAccountCount <= 1}
+                          title={u.role === 'admin' && adminAccountCount <= 1 ? 'Admin terakhir tidak dapat dihapus' : undefined}
                           onClick={() => handleDeleteUser(u.id)}
-                          className="text-xs font-semibold text-red-600 hover:text-red-800"
+                          className="text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           Hapus
                         </button>
