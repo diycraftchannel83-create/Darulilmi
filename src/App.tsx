@@ -362,7 +362,6 @@ export default function App() {
     <>
       <DashboardShell
         user={shellUser}
-        lecturerFullName={user.role === 'dosen' ? `${lecturerProfile?.nama || user.name}${lecturerProfile?.gelar?.trim() ? `, ${lecturerProfile.gelar.trim()}` : ''}` : undefined}
         navItems={activeNavItems}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
