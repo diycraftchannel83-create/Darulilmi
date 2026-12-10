@@ -1,10 +1,17 @@
 let authToken: string | null = null;
 
+const AUTH_TOKEN_KEY = 'siakad_auth_token';
+
 export function setAuthToken(token: string | null): void {
   authToken = token;
+  if (typeof window !== 'undefined') {
+    if (token) window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+    else window.localStorage.removeItem(AUTH_TOKEN_KEY);
+  }
 }
 
 export function getAuthToken(): string | null {
+  if (!authToken && typeof window !== 'undefined') authToken = window.localStorage.getItem(AUTH_TOKEN_KEY);
   return authToken;
 }
 
@@ -13,9 +20,8 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
   if (!headers.has('Content-Type') && options.body) {
     headers.set('Content-Type', 'application/json');
   }
-  if (authToken) {
-    headers.set('Authorization', `Bearer ${authToken}`);
-  }
+  const token = getAuthToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
 
   const res = await fetch(url, {
     ...options,
