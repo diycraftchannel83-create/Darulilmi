@@ -208,7 +208,43 @@ if($path==='/reports/prodi-audit'&&$method==='GET') {
    if(!isAvailableProdi($name)) $invalid[]=['id'=>(string)($student['id']??''),'nim'=>(string)($student['nim']??''),'nama'=>(string)($student['nama']??''),'prodi'=>$name!==''?$name:'(Kosong)'];
  }
  ksort($counts,SORT_NATURAL|SORT_FLAG_CASE);
- out(['programAktif'=>'Manajemen Pendidikan Islam (MPI)','totalMahasiswa'=>count($students),'mahasiswaMPI'=>count($students)-count($invalid),'mahasiswaProdiLain'=>count($invalid),'ringkasan'=>array_map(static fn($name,$count)=>['prodi'=>$name,'jumlah'=>$count],array_keys($counts),array_values($counts)),'mahasiswaPerluPerbaikan'=>$invalid]);
+ $prodiRows=is_array($d['prodiList']??null)?$d['prodiList']:[];
+ $prodiAuditRows=[];
+ foreach($prodiRows as $program) {
+   if(!is_array($program))continue;
+   $programName=trim((string)($program['nama']??'')); $studentCount=0;
+   foreach($students as $student) if(is_array($student)&&trim((string)($student['prodi']??''))===$programName)$studentCount++;
+   $prodiAuditRows[]=['id'=>(string)($program['id']??''),'nama'=>$programName,'jumlahMahasiswa'=>$studentCount,'aktif'=>isAvailableProdi($programName)];
+ }
+ out(['programAktif'=>'Manajemen Pendidikan Islam (MPI)','totalMahasiswa'=>count($students),'mahasiswaMPI'=>count($students)-count($invalid),'mahasiswaProdiLain'=>count($invalid),'ringkasan'=>array_map(static fn($name,$count)=>['prodi'=>$name,'jumlah'=>$count],array_keys($counts),array_values($counts)),'mahasiswaPerluPerbaikan'=>$invalid,'daftarProdi'=>$prodiAuditRows]);
+}
+// Admin-only actions for the program-study audit panel.
+if($path==='/reports/prodi-audit/action'&&$method==='POST') {
+ requireRole($u,['admin']); $action=(string)($b['action']??'');
+ if($action==='normalize_student') {
+   $studentId=trim((string)($b['studentId']??'')); if($studentId==='')out(['error'=>'ID mahasiswa wajib diisi.'],400);
+   $found=false; foreach($d['students'] as &$student) if(is_array($student)&&($student['id']??'')===$studentId) { $student['prodi']='Manajemen Pendidikan Islam (MPI)'; $found=true; break; } unset($student);
+   if(!$found)out(['error'=>'Mahasiswa tidak ditemukan.'],404);
+   saveState($pdo,$d); out(['ok'=>true,'message'=>'Program studi mahasiswa berhasil diperbarui ke MPI.']);
+ }
+ if($action==='delete_student') {
+   $studentId=trim((string)($b['studentId']??'')); if($studentId==='')out(['error'=>'ID mahasiswa wajib diisi.'],400);
+   $before=count($d['students']??[]);
+   $d['students']=array_values(array_filter($d['students']??[],static fn($student)=>!is_array($student)||($student['id']??'')!==$studentId));
+   if(count($d['students'])===$before)out(['error'=>'Mahasiswa tidak ditemukan.'],404);
+   // Remove the linked login only; retain KRS, grades, and payment history.
+   $d['users']=array_values(array_filter($d['users']??[],static fn($account)=>!is_array($account)||!(($account['role']??'')==='mahasiswa'&&($account['linkedProfileId']??'')===$studentId)));
+   saveState($pdo,$d); out(['ok'=>true,'message'=>'Data mahasiswa dan akun login terkait dihapus. Riwayat akademik tetap disimpan.']);
+ }
+ if($action==='delete_prodi') {
+   $prodiId=trim((string)($b['prodiId']??'')); if($prodiId==='')out(['error'=>'ID program studi wajib diisi.'],400);
+   $index=null; foreach(($d['prodiList']??[]) as $i=>$program) if(is_array($program)&&($program['id']??'')===$prodiId) { $index=$i; break; }
+   if($index===null)out(['error'=>'Data program studi tidak ditemukan.'],404);
+   $programName=(string)($d['prodiList'][$index]['nama']??'');
+   if(isAvailableProdi($programName))out(['error'=>'Program studi aktif Manajemen Pendidikan Islam (MPI) dilindungi dan tidak dapat dihapus.'],409);
+   array_splice($d['prodiList'],$index,1); saveState($pdo,$d); out(['ok'=>true,'message'=>'Data program studi berhasil dihapus dari tabel master.']);
+ }
+ out(['error'=>'Tindakan audit tidak dikenal.'],400);
 }
 if($path==='/reports/academic'&&$method==='GET') {
  requireRole($u,['admin']);
