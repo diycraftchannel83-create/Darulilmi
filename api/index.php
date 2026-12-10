@@ -196,6 +196,7 @@ if(isset($collections[$collectionPath])) {
    }
 
    if($key==='academicYears') { $item['semesters']=range(1,8); $item['isActive']=!empty($item['isActive']); if($item['isActive']) { foreach($items as &$existingYear) $existingYear['isActive']=false; unset($existingYear); $d['tahunAkademikAktif']=$item['tahunAkademik']??$d['tahunAkademikAktif']; } }
+   if($key==='articles') { $now=date(DATE_ATOM); if(empty($item['publishedAt'])) $item['publishedAt']=$now; $item['updatedAt']=$now; }
    if($key==='users') { if(empty($item['password'])||strlen((string)$item['password'])<6) out(['error'=>'Kata sandi minimal 6 karakter wajib diisi.'],400); $item['passwordHash']=password_hash($item['password'],PASSWORD_DEFAULT); unset($item['password']); if(empty($item['role']))$item['role']='mahasiswa'; if(!isset($item['active']))$item['active']=true; }
    $items[]=$item; $d[$key]=$items; saveState($pdo,$d); if($key==='users')$item=safeUser($item); $responseKey=['academicYears'=>'academicYear','pmbApplications'=>'application','libraryResources'=>'resource','prodiList'=>'prodi','classes'=>'class','courses'=>'course','students'=>'student','lecturers'=>'lecturer','krs'=>'krs','grades'=>'grade','payments'=>'payment','articles'=>'article','users'=>'user'][$key]??'item'; out([$responseKey=>$item],201);
  }
@@ -203,6 +204,7 @@ if(isset($collections[$collectionPath])) {
    if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id;
      if(in_array($key,['students','lecturers','classes','courses','pmbApplications'],true)) $updated['prodi']='Manajemen Pendidikan Islam (MPI)';
      if($key==='prodiList') requireAvailableProdi($updated,$key);
+     if($key==='articles') { $now=date(DATE_ATOM); if(empty($updated['publishedAt'])) $updated['publishedAt']=$updated['updatedAt']??$now; $updated['updatedAt']=$now; }
      if($key==='students') {
        $username=strtolower(trim((string)($b['username']??'')));
        $password=(string)($b['password']??'');
