@@ -1,3 +1,4 @@
+import logo from "../assets/images/logo.png";
 import {
   Bell,
   Globe,
@@ -73,7 +74,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         <div className="h-16 px-4 border-b border-emerald-900 flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
-              src="/assets/images/logo.png"
+              src={logo}
               alt="Logo STIT Darul Ilmi"
               className="w-8 h-8 object-contain bg-white rounded-md p-0.5 shrink-0"
             />
