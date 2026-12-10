@@ -15,7 +15,7 @@ try {
   error_log('[SIAKAD PDO ERROR] ' . get_class($e) . ': ' . $e->getMessage());
   out(['error'=>'Koneksi database gagal. Periksa konfigurasi MySQL.','diagnosticId'=>'SIAKAD_PDO_CONNECTION_FAILED'], 500);
 }
-function state(PDO $pdo): array { $r=$pdo->query('SELECT payload FROM siakad_state WHERE id=1')->fetch(); if(!$r) out(['error'=>'Tabel siakad_state belum diinisialisasi. Import database/schema.sql.'],500); $d=json_decode($r['payload'],true); return is_array($d)?$d:[]; }
+function state(PDO $pdo): array { $r=$pdo->query('SELECT payload FROM siakad_state WHERE id=1')->fetch(); if(!$r) out(['error'=>'Tabel siakad_state belum diinisialisasi. Import database/schema.sql.'],500); $d=json_decode($r['payload'],true); if(!is_array($d)) $d=[]; if(!isset($d['academicYears'])||!is_array($d['academicYears'])) $d['academicYears']=[]; return $d; }
 function saveState(PDO $pdo,array $d): void { $s=$pdo->prepare('UPDATE siakad_state SET payload=? WHERE id=1'); $s->execute([json_encode($d,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)]); }
 function currentUser(PDO $pdo,array $d): ?array { $h=$_SERVER['HTTP_AUTHORIZATION']??''; if(!preg_match('/^Bearer\s+(.+)$/i',$h,$m)) return null; $q=$pdo->prepare('SELECT user_id FROM siakad_sessions WHERE token_hash=? AND expires_at>NOW()'); $q->execute([hash('sha256',trim($m[1]))]); $r=$q->fetch(); if(!$r)return null; foreach(($d['users']??[]) as $u) if(($u['id']??'')===$r['user_id'] && !empty($u['active'])) { unset($u['passwordHash']); return $u; } return null; }
 function requireUser(PDO $pdo,array $d): array { $u=currentUser($pdo,$d); if(!$u) out(['error'=>'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.'],401); return $u; }
@@ -43,6 +43,7 @@ $collections=[
  '/pmb'=>['pmbApplications','applications',['admin','dosen']],
  '/library'=>['libraryResources','resources',null], '/prodi'=>['prodiList','prodiList',null],
  '/classes'=>['classes','classes',null], '/courses'=>['courses','courses',null],
+ '/academic-years'=>['academicYears','academicYears',['admin']],
  '/students'=>['students','students',null], '/lecturers'=>['lecturers','lecturers',null],
  '/krs'=>['krs','krsList',null], '/grades'=>['grades','grades',null],
  '/payments'=>['payments','payments',null], '/articles'=>['articles','articles',['admin']],
@@ -50,7 +51,7 @@ $collections=[
 ];
 function newId(string $prefix): string { return $prefix.'-'.bin2hex(random_bytes(5)); }
 function roleForPath(string $path): array {
- if(in_array($path,['/prodi','/classes','/courses','/students','/lecturers','/users','/articles','/krs','/grades','/payments'],true)) return ['admin'];
+ if(in_array($path,['/prodi','/classes','/courses','/academic-years','/students','/lecturers','/users','/articles','/krs','/grades','/payments'],true)) return ['admin'];
  if($path==='/pmb') return ['admin','dosen'];
  return ['admin','dosen'];
 }
@@ -60,12 +61,12 @@ if($path==='/auth/register-student' && $method==='POST') {
  foreach($d['users'] as $x) if(strtolower($x['email']??'')===$email) out(['error'=>'Email sudah terdaftar.'],409);
  foreach($d['students'] as $x) if(strtolower($x['nim']??'')===strtolower($nim)) out(['error'=>'NIM sudah terdaftar.'],409);
  $uid=newId('usr-stu'); $sid=newId('stu'); $pa=$d['lecturers'][0]['id']??'';
- $stu=['id'=>$sid,'userId'=>$uid,'nim'=>$nim,'nama'=>$name,'email'=>$email,'prodi'=>trim($b['prodi']??'Pendidikan Agama Islam (PAI)'),'angkatan'=>(int)date('Y'),'semesterAktif'=>1,'ipsSebelumnya'=>0,'ipkKumulatif'=>0,'totalSksLulus'=>0,'statusAkademik'=>'Aktif','dosenPaId'=>$pa];
+ $stu=['id'=>$sid,'userId'=>$uid,'nim'=>$nim,'noKK'=>'','nik'=>'','tahunMasuk'=>(int)date('Y'),'nama'=>$name,'email'=>$email,'prodi'=>trim($b['prodi']??'Pendidikan Agama Islam (PAI)'),'angkatan'=>(int)date('Y'),'semesterAktif'=>1,'ipsSebelumnya'=>0,'ipkKumulatif'=>0,'totalSksLulus'=>0,'statusAkademik'=>'Aktif','dosenPaId'=>$pa];
  $usr=['id'=>$uid,'email'=>$email,'name'=>$name,'role'=>'mahasiswa','active'=>true,'linkedProfileId'=>$sid,'createdAt'=>date(DATE_ATOM),'passwordHash'=>password_hash($pass,PASSWORD_DEFAULT)];
  $d['students'][]=$stu; $d['users'][]=$usr; saveState($pdo,$d); out(['token'=>issueToken($pdo,$uid),'user'=>safeUser($usr)],201);
 }
 $collectionPath=$path; $collectionId=null;
-if($path!=='/payments/generate' && preg_match('#^(/(?:pmb|library|prodi|classes|courses|students|lecturers|krs|grades|payments|articles|users))/([^/]+)$#',$path,$cm)) { $collectionPath=$cm[1]; $collectionId=urldecode($cm[2]); }
+if($path!=='/payments/generate' && preg_match('#^(/(?:pmb|library|prodi|classes|courses|academic-years|students|lecturers|krs|grades|payments|articles|users))/([^/]+)$#',$path,$cm)) { $collectionPath=$cm[1]; $collectionId=urldecode($cm[2]); }
 if(isset($collections[$collectionPath])) {
  [$key,$outKey,$readRoles]=$collections[$collectionPath];
  if($readRoles) requireRole($u,$readRoles);
@@ -84,11 +85,12 @@ if(isset($collections[$collectionPath])) {
    requireRole($u,$writeRoles);
    if($key==='notifications'){} // reserved
    $item=$b; if(empty($item['id'])) $item['id']=newId(rtrim(basename($path),'s')?:'rec');
+   if($key==='academicYears') { $item['semesters']=range(1,8); $item['isActive']=!empty($item['isActive']); if($item['isActive']) { foreach($items as &$existingYear) $existingYear['isActive']=false; unset($existingYear); $d['tahunAkademikAktif']=$item['tahunAkademik']??$d['tahunAkademikAktif']; } }
    if($key==='users') { if(empty($item['password'])||strlen((string)$item['password'])<6) out(['error'=>'Kata sandi minimal 6 karakter wajib diisi.'],400); $item['passwordHash']=password_hash($item['password'],PASSWORD_DEFAULT); unset($item['password']); if(empty($item['role']))$item['role']='mahasiswa'; if(!isset($item['active']))$item['active']=true; }
-   $items[]=$item; $d[$key]=$items; saveState($pdo,$d); if($key==='users')$item=safeUser($item); $responseKey=['pmbApplications'=>'application','libraryResources'=>'resource','prodiList'=>'prodi','classes'=>'class','courses'=>'course','students'=>'student','lecturers'=>'lecturer','krs'=>'krs','grades'=>'grade','payments'=>'payment','articles'=>'article','users'=>'user'][$key]??'item'; out([$responseKey=>$item],201);
+   $items[]=$item; $d[$key]=$items; saveState($pdo,$d); if($key==='users')$item=safeUser($item); $responseKey=['academicYears'=>'academicYear','pmbApplications'=>'application','libraryResources'=>'resource','prodiList'=>'prodi','classes'=>'class','courses'=>'course','students'=>'student','lecturers'=>'lecturer','krs'=>'krs','grades'=>'grade','payments'=>'payment','articles'=>'article','users'=>'user'][$key]??'item'; out([$responseKey=>$item],201);
  }
  if($collectionId!==null) { $id=$collectionId; $idx=null; foreach($items as $i=>$x)if(($x['id']??'')===$id){$idx=$i;break;} if($idx===null)out(['error'=>'Data tidak ditemukan.'],404);
-   if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id; if($key==='users'){if(!empty($b['password']))$updated['passwordHash']=password_hash($b['password'],PASSWORD_DEFAULT);unset($updated['password']);} $items[$idx]=$updated;$d[$key]=$items;saveState($pdo,$d);if($key==='users')$updated=safeUser($updated);$responseKey=['pmbApplications'=>'application','libraryResources'=>'resource','prodiList'=>'prodi','classes'=>'class','courses'=>'course','students'=>'student','lecturers'=>'lecturer','krs'=>'krs','grades'=>'grade','payments'=>'payment','articles'=>'article','users'=>'user'][$key]??'item'; out([$responseKey=>$updated]); }
+   if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id; if($key==='users'){if(!empty($b['password']))$updated['passwordHash']=password_hash($b['password'],PASSWORD_DEFAULT);unset($updated['password']);} if($key==='academicYears'){ $updated['semesters']=range(1,8); if(!empty($updated['isActive'])) { foreach($items as $yearIndex=>&$existingYear) $existingYear['isActive']=($yearIndex===$idx); unset($existingYear); $d['tahunAkademikAktif']=$updated['tahunAkademik']??$d['tahunAkademikAktif']; } } $items[$idx]=$updated;$d[$key]=$items;saveState($pdo,$d);if($key==='users')$updated=safeUser($updated);$responseKey=['academicYears'=>'academicYear','pmbApplications'=>'application','libraryResources'=>'resource','prodiList'=>'prodi','classes'=>'class','courses'=>'course','students'=>'student','lecturers'=>'lecturer','krs'=>'krs','grades'=>'grade','payments'=>'payment','articles'=>'article','users'=>'user'][$key]??'item'; out([$responseKey=>$updated]); }
    if($method==='DELETE') { requireRole($u,$writeRoles); array_splice($items,$idx,1);$d[$key]=$items;saveState($pdo,$d);out(['ok'=>true]); }
  }
 }
