@@ -94,8 +94,22 @@ export default function App() {
 
   const loadFrontpage = useCallback(async () => {
     try {
-      const data = await apiFetch<PublicFrontpageData>('/api/public/frontpage');
-      setFrontpageData(data);
+      const data = await apiFetch<Partial<PublicFrontpageData> | null>('/api/public/frontpage');
+
+      // Shared-hosting API responses may be incomplete during migration.
+      // Normalize every field so the public portal never crashes on missing stats.
+      setFrontpageData((previous) => ({
+        tahunAkademikAktif:
+          typeof data?.tahunAkademikAktif === 'string' && data.tahunAkademikAktif.trim()
+            ? data.tahunAkademikAktif
+            : previous.tahunAkademikAktif,
+        stats: {
+          ...previous.stats,
+          ...(data?.stats && typeof data.stats === 'object' ? data.stats : {}),
+        },
+        articles: Array.isArray(data?.articles) ? data.articles : [],
+        announcements: Array.isArray(data?.announcements) ? data.announcements : [],
+      }));
     } catch {
       // keep fallback state
     }
