@@ -100,14 +100,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-[11px] text-slate-500">IPK Kumulatif</p>
                 <p className="mt-0.5 text-sm font-bold font-mono text-slate-900">
-                  {s.ipkKumulatif.toFixed(2)}
+                  {((Number(s.ipkKumulatif ?? 0) || 0).toFixed(2))}
                 </p>
                 <p className="text-[10px] text-slate-500">{getPredikatIpk(s.ipkKumulatif)}</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-[11px] text-slate-500">IPS Semester Lalu</p>
                 <p className="mt-0.5 text-sm font-bold font-mono text-slate-900">
-                  {s.ipsSebelumnya.toFixed(2)}
+                  {((Number(s.ipsSebelumnya ?? 0) || 0).toFixed(2))}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
