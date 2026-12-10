@@ -1,3 +1,4 @@
+import logo from "../assets/images/logo.png";
 import { CheckCircle2, FileDown, GraduationCap, X } from 'lucide-react';
 import React, { useState } from 'react';
 import type { CascadingAddress, PmbApplication } from '../types/siakad';
@@ -131,7 +132,7 @@ export const PmbRegistrationModal: React.FC<PmbRegistrationModalProps> = ({
         <div className="px-6 py-4 bg-emerald-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img
-              src="/assets/aistudio/new_Logo_1280cc2a.png"
+              src={logo}
               alt="Logo STIT Darul Ilmi Tasikmalaya"
               className="w-10 h-10 object-contain bg-white rounded-lg p-1"
             />
