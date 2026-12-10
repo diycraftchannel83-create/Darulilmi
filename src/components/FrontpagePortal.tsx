@@ -79,12 +79,20 @@ export const FrontpagePortal: React.FC<FrontpagePortalProps> = ({
     });
   }, [safeArticles, selectedCategory, searchQuery]);
 
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('id-ID', {
+  const formatDate = (value?: string | null) => {
+    if (typeof value !== 'string' || !value.trim()) return 'Tanggal belum tersedia';
+    // Support ISO timestamps and legacy SQL datetime values (YYYY-MM-DD HH:mm:ss).
+    const normalized = value.trim().includes(' ') && !value.trim().includes('T')
+      ? value.trim().replace(' ', 'T')
+      : value.trim();
+    const parsed = new Date(normalized);
+    if (Number.isNaN(parsed.getTime())) return 'Tanggal belum tersedia';
+    return parsed.toLocaleDateString('id-ID', {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
     });
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
