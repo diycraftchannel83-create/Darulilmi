@@ -171,6 +171,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     mahasiswaProdiLain: number;
     ringkasan: { prodi: string; jumlah: number }[];
     mahasiswaPerluPerbaikan: { id: string; nim: string; nama: string; prodi: string }[];
+    daftarProdi: { id: string; nama: string; jumlahMahasiswa: number; aktif: boolean }[];
   } | null>(null);
   const [loadingProdiAudit, setLoadingProdiAudit] = useState(false);
   const [prodiAuditError, setProdiAuditError] = useState('');
@@ -314,11 +315,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         mahasiswaProdiLain: number;
         ringkasan: { prodi: string; jumlah: number }[];
         mahasiswaPerluPerbaikan: { id: string; nim: string; nama: string; prodi: string }[];
+        daftarProdi: { id: string; nama: string; jumlahMahasiswa: number; aktif: boolean }[];
       }>('/api/reports/prodi-audit');
       setProdiAudit({
         ...result,
         ringkasan: Array.isArray(result.ringkasan) ? result.ringkasan : [],
         mahasiswaPerluPerbaikan: Array.isArray(result.mahasiswaPerluPerbaikan) ? result.mahasiswaPerluPerbaikan : [],
+        daftarProdi: Array.isArray(result.daftarProdi) ? result.daftarProdi : [],
       });
       setProdiAuditLoadedAt(new Date().toLocaleString('id-ID'));
     } catch (err) {
@@ -326,6 +329,30 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     } finally {
       setLoadingProdiAudit(false);
     }
+  };
+
+  const handleAuditStudentAction = async (student: { id: string; nim: string; nama: string }, action: 'normalize' | 'delete') => {
+    const prompt = action === 'delete'
+      ? `Hapus mahasiswa ${student.nama} (NIM ${student.nim})? Akun login terkait juga dihapus. Riwayat KRS, nilai, dan pembayaran tetap disimpan.`
+      : `Ubah program studi ${student.nama} (NIM ${student.nim}) menjadi Manajemen Pendidikan Islam (MPI)?`;
+    if (!window.confirm(prompt)) return;
+    setProdiAuditError('');
+    try {
+      await apiFetch('/api/reports/prodi-audit/action', { method: 'POST', body: JSON.stringify({ action: action === 'normalize' ? 'normalize_student' : 'delete_student', studentId: student.id }) });
+      await handleLoadProdiAudit();
+      await onRefresh();
+    } catch (err) { setProdiAuditError(err instanceof Error ? err.message : 'Tindakan audit mahasiswa gagal.'); }
+  };
+
+  const handleDeleteAuditProdi = async (prodi: { id: string; nama: string; jumlahMahasiswa: number; aktif: boolean }) => {
+    if (prodi.aktif) { setProdiAuditError('Program studi aktif MPI tidak dapat dihapus.'); return; }
+    if (!window.confirm(`Hapus data program studi "${prodi.nama}" dari tabel master? Data mahasiswa dan riwayat akademik tidak ikut dihapus.`)) return;
+    setProdiAuditError('');
+    try {
+      await apiFetch('/api/reports/prodi-audit/action', { method: 'POST', body: JSON.stringify({ action: 'delete_prodi', prodiId: prodi.id }) });
+      await handleLoadProdiAudit();
+      await onRefresh();
+    } catch (err) { setProdiAuditError(err instanceof Error ? err.message : 'Gagal menghapus data program studi.'); }
   };
 
   const handleExportExcel = async () => {
@@ -860,13 +887,32 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                     </table>
                   </div>
                 )}
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-slate-900">Data Prodi pada Tabel Master</h3>
+                  {prodiAudit.daftarProdi.length ? (
+                    <div className="overflow-x-auto rounded-lg border border-slate-200">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-50 text-xs text-slate-600"><tr><th className="px-3 py-2">Nama Prodi</th><th className="px-3 py-2 text-right">Mahasiswa</th><th className="px-3 py-2 text-right">Tindakan</th></tr></thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {prodiAudit.daftarProdi.map((item) => (
+                            <tr key={item.id}>
+                              <td className="px-3 py-2 font-medium text-slate-800">{item.nama}{item.aktif && <span className="ml-2 text-xs text-emerald-700">(Aktif)</span>}</td>
+                              <td className="px-3 py-2 text-right tabular-nums">{item.jumlahMahasiswa}</td>
+                              <td className="px-3 py-2 text-right"><button type="button" onClick={() => void handleDeleteAuditProdi(item)} disabled={item.aktif} title={item.aktif ? 'Prodi aktif tidak dapat dihapus' : 'Hapus data prodi'} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /> Hapus</button></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : <p className="text-sm text-slate-500">Tidak ada data prodi pada tabel master.</p>}
+                </div>
                 {prodiAudit.mahasiswaPerluPerbaikan.length > 0 ? (
                   <div className="space-y-2">
                     <h3 className="text-sm font-semibold text-slate-900">Daftar Mahasiswa dengan Prodi Tidak Sesuai</h3>
                     <div className="overflow-x-auto rounded-lg border border-slate-200">
                       <table className="w-full text-sm text-left">
                         <thead className="bg-slate-50 text-xs text-slate-600">
-                          <tr><th className="px-3 py-2">NIM</th><th className="px-3 py-2">Nama</th><th className="px-3 py-2">Prodi Tersimpan</th></tr>
+                          <tr><th className="px-3 py-2">NIM</th><th className="px-3 py-2">Nama</th><th className="px-3 py-2">Prodi Tersimpan</th><th className="px-3 py-2 text-right">Tindakan</th></tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {prodiAudit.mahasiswaPerluPerbaikan.map((item, index) => (
@@ -874,12 +920,16 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               <td className="px-3 py-2 font-mono text-xs">{item.nim || '-'}</td>
                               <td className="px-3 py-2 font-medium text-slate-800">{item.nama || '-'}</td>
                               <td className="px-3 py-2 text-amber-700">{item.prodi || '(Kosong)'}</td>
+                              <td className="px-3 py-2 text-right whitespace-nowrap">
+                                <button type="button" onClick={() => void handleAuditStudentAction(item, 'normalize')} className="mr-2 inline-flex items-center gap-1 rounded-md border border-emerald-200 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"><Edit3 className="h-3.5 w-3.5" /> Ubah ke MPI</button>
+                                <button type="button" onClick={() => void handleAuditStudentAction(item, 'delete')} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"><Trash2 className="h-3.5 w-3.5" /> Hapus</button>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
-                    <p className="text-xs text-slate-500">Audit hanya menampilkan data. Belum ada data mahasiswa yang diubah atau dihapus.</p>
+                    <p className="text-xs text-slate-500">Ubah ke MPI untuk memperbaiki prodi mahasiswa, atau Hapus untuk menghapus data mahasiswa dan akun login terkait. Riwayat akademik tetap dipertahankan.</p>
                   </div>
                 ) : (
                   <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Semua data mahasiswa sudah sesuai dengan program studi MPI.</p>
