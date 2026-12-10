@@ -1080,7 +1080,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
           {payingInvoice && (
             <div
               className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-              onClick={() => setPayingInvoice(null)}
+              role="presentation"
             >
               <form
                 onSubmit={handleConfirmPayment}
