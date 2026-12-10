@@ -101,12 +101,7 @@ const COVER_PRESETS = [
   },
 ];
 
-const PRODI_OPTIONS = [
-  'Pendidikan Agama Islam (PAI)',
-  'Manajemen Pendidikan Islam (MPI)',
-  'Pendidikan Guru Madrasah Ibtidaiyah (PGMI)',
-  'Pendidikan Islam Anak Usia Dini (PIAUD)',
-];
+const PRODI_OPTIONS = ['Manajemen Pendidikan Islam (MPI)'];
 
 const DEFAULT_ADDRESS: CascadingAddress = {
   alamatJalan: '',
@@ -163,7 +158,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const safeProdiBreakdown = Array.isArray(report?.prodiBreakdown) ? report.prodiBreakdown : [];
 
   const prodiOptions = useMemo(
-    () => (prodiList.length > 0 ? prodiList.map((p) => p.nama) : PRODI_OPTIONS),
+    () => PRODI_OPTIONS,
     [prodiList]
   );
   const [reportSearch, setReportSearch] = useState('');
@@ -517,7 +512,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       setStuAgama(st.agama || 'Islam');
       setStuEmail(st.email);
       setStuTelepon(st.telepon);
-      setStuProdi(st.prodi);
+      setStuProdi('Manajemen Pendidikan Islam (MPI)');
       setStuSemester(st.semesterAktif);
       setStuIps(st.ipsSebelumnya);
       setStuDosenPaId(st.dosenPaId);
@@ -636,7 +631,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       setLecAgama(l.agama || 'Islam');
       setLecEmail(l.email);
       setLecTelepon(l.telepon);
-      setLecProdi(l.prodi);
+      setLecProdi('Manajemen Pendidikan Islam (MPI)');
       setLecJabatan(l.jabatanFungsional);
       setLecAlamat(l.alamat);
       setLecPendidikan(l.riwayatPendidikan || EMPTY_EDUCATION);
