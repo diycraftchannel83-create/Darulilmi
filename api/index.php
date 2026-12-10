@@ -96,6 +96,8 @@ if(isset($collections[$collectionPath])) {
    requireRole($u,$writeRoles);
    if($key==='notifications'){} // reserved
    $item=$b; if(empty($item['id'])) $item['id']=newId(rtrim(basename($path),'s')?:'rec');
+   if(in_array($key,['students','lecturers','classes','courses','pmbApplications'],true)) $item['prodi']='Manajemen Pendidikan Islam (MPI)';
+   if($key==='prodiList' && !isAvailableProdi($item['nama']??'')) out(['error'=>'Hanya Program Studi Manajemen Pendidikan Islam (MPI) yang tersedia.'],400);
    if($key==='students') {
      $username=strtolower(trim((string)($b['username']??$b['nim']??'')));
      $password=(string)($b['password']??'');
@@ -129,7 +131,8 @@ if(isset($collections[$collectionPath])) {
  }
  if($collectionId!==null) { $id=$collectionId; $idx=null; foreach($items as $i=>$x)if(($x['id']??'')===$id){$idx=$i;break;} if($idx===null)out(['error'=>'Data tidak ditemukan.'],404);
    if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id;
-     if(in_array($key,['prodiList','students','lecturers','classes','courses','pmbApplications'],true)) requireAvailableProdi($updated,$key);
+     if(in_array($key,['students','lecturers','classes','courses','pmbApplications'],true)) $updated['prodi']='Manajemen Pendidikan Islam (MPI)';
+     if($key==='prodiList') requireAvailableProdi($updated,$key);
      if($key==='students') {
        $username=strtolower(trim((string)($b['username']??'')));
        $password=(string)($b['password']??'');
@@ -192,6 +195,21 @@ if(preg_match('#^/pmb/([^/]+)/status$#',$path,$m)&&$method==='POST') { requireRo
 if(preg_match('#^/krs/([^/]+)/validate$#',$path,$m)&&$method==='POST') { requireRole($u,['admin','dosen']); foreach($d['krs'] as &$k)if(($k['id']??'')===$m[1]) { if(($u['role']??'')==='dosen'&&($k['dosenPaId']??'')!==($u['linkedProfileId']??''))out(['error'=>'Anda bukan Dosen PA mahasiswa ini.'],403);$decision=$b['decision']??'';if(!in_array($decision,['disetujui','ditolak'],true))out(['error'=>'Keputusan harus disetujui atau ditolak.'],400);$k['status']=$decision;$k['catatanPA']=trim($b['catatanPA']??'')?:($decision==='disetujui'?'KRS disetujui oleh Dosen PA.':'KRS ditolak.');$k['validatedAt']=date(DATE_ATOM);$k['validatedBy']=$u['name'];saveState($pdo,$d);out(['krs'=>$k]);}unset($k);out(['error'=>'KRS tidak ditemukan.'],404); }
 if($path==='/krs/admin'&&$method==='POST') { requireRole($u,['admin']);$item=$b;if(empty($item['id']))$item['id']=newId('krs');$d['krs'][]=$item;saveState($pdo,$d);out(['krs'=>$item],201); }
 if($path==='/krs/submit'&&$method==='POST') { $studentId=($u['role']??'')==='mahasiswa'?($u['linkedProfileId']??''):($b['studentId']??'');$stu=null;foreach($d['students'] as $x)if(($x['id']??'')===$studentId)$stu=$x;if(!$stu)out(['error'=>'Profil mahasiswa tidak ditemukan.'],404);$ids=$b['courseIds']??[];if(!is_array($ids)||!count($ids))out(['error'=>'Pilih minimal satu mata kuliah.'],400);$item=['id'=>newId('krs'),'studentId'=>$studentId,'nim'=>$stu['nim']??'','studentName'=>$stu['nama']??'','prodi'=>$stu['prodi']??'','dosenPaId'=>$stu['dosenPaId']??'','semester'=>$stu['semesterAktif']??1,'tahunAkademik'=>$d['tahunAkademikAktif'],'courseIds'=>$ids,'totalSks'=>0,'status'=>'menunggu_pa','submittedAt'=>date(DATE_ATOM),'catatanPA'=>'Menunggu validasi Dosen PA.'];$d['krs'][]=$item;saveState($pdo,$d);out(['krs'=>$item],201); }
+// Admin audit for legacy program names stored inside the JSON state payload.
+if($path==='/reports/prodi-audit'&&$method==='GET') {
+ requireRole($u,['admin']);
+ $students=is_array($d['students']??null)?$d['students']:[];
+ $counts=[]; $invalid=[];
+ foreach($students as $student) {
+   if(!is_array($student))continue;
+   $name=trim((string)($student['prodi']??''));
+   $key=$name!==''?$name:'(Kosong)';
+   $counts[$key]=($counts[$key]??0)+1;
+   if(!isAvailableProdi($name)) $invalid[]=['id'=>(string)($student['id']??''),'nim'=>(string)($student['nim']??''),'nama'=>(string)($student['nama']??''),'prodi'=>$name!==''?$name:'(Kosong)'];
+ }
+ ksort($counts,SORT_NATURAL|SORT_FLAG_CASE);
+ out(['programAktif'=>'Manajemen Pendidikan Islam (MPI)','totalMahasiswa'=>count($students),'mahasiswaMPI'=>count($students)-count($invalid),'mahasiswaProdiLain'=>count($invalid),'ringkasan'=>array_map(static fn($name,$count)=>['prodi'=>$name,'jumlah'=>$count],array_keys($counts),array_values($counts)),'mahasiswaPerluPerbaikan'=>$invalid]);
+}
 if($path==='/reports/academic'&&$method==='GET') {
  requireRole($u,['admin']);
  // Build the full report contract consumed by the dashboard and PDF/Excel exports.
