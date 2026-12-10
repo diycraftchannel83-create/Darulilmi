@@ -33,6 +33,7 @@ export type LecturerTab =
   | 'validasi_krs'
   | 'input_nilai'
   | 'jadwal'
+  | 'data_mahasiswa'
   | 'perpustakaan'
   | 'pmb'
   | 'profil';
@@ -100,6 +101,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
   const [scoreDrafts, setScoreDrafts] = useState<Record<string, ScoreDraft>>({});
   const [savingGrades, setSavingGrades] = useState(false);
   const [gradeFeedback, setGradeFeedback] = useState('');
+  const [studentSearch, setStudentSearch] = useState('');
 
   const [paNotes, setPaNotes] = useState<Record<string, string>>({});
   const [batchBusy, setBatchBusy] = useState(false);
@@ -181,7 +183,24 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
   const pendingKrs = krsList.filter((k) => k.status === 'menunggu_pa');
   const adviseeStudents = lecturer
     ? students.filter((s) => s.dosenPaId === lecturer.id)
-    : students;
+    : [];
+
+  // Dosen hanya melihat mahasiswa bimbingan PA atau mahasiswa yang terdaftar
+  // pada mata kuliah yang benar-benar diampunya.
+  const lecturerStudents = useMemo(() => {
+    if (!lecturer) return [];
+    const assignedCourseIds = new Set(myCourses.map((course) => course.id));
+    const relatedStudentIds = new Set<string>(adviseeStudents.map((student) => student.id));
+    krsList.forEach((krs) => {
+      if (Array.isArray(krs.courseIds) && krs.courseIds.some((courseId) => assignedCourseIds.has(courseId))) {
+        relatedStudentIds.add(krs.studentId);
+      }
+    });
+    grades.forEach((grade) => {
+      if (assignedCourseIds.has(grade.courseId)) relatedStudentIds.add(grade.studentId);
+    });
+    return students.filter((student) => relatedStudentIds.has(student.id));
+  }, [lecturer, myCourses, adviseeStudents, krsList, grades, students]);
 
   const handleBatchAutoValidate = async () => {
     setBatchBusy(true);
@@ -698,6 +717,83 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'data_mahasiswa' && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="p-5 sm:p-6 border-b border-slate-200 space-y-4">
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">Data Mahasiswa</h1>
+              <p className="mt-1 text-sm text-slate-600">
+                Daftar mahasiswa bimbingan PA dan mahasiswa yang mengambil mata kuliah yang Anda ampu. Data ini bersifat lihat saja.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-sm text-slate-600">
+                Total mahasiswa yang dapat diakses: <span className="font-semibold text-emerald-700">{lecturerStudents.length}</span>
+              </div>
+              <input
+                type="search"
+                value={studentSearch}
+                onChange={(event) => setStudentSearch(event.target.value)}
+                placeholder="Cari NIM atau nama mahasiswa..."
+                aria-label="Cari mahasiswa berdasarkan NIM atau nama"
+                className="w-full sm:max-w-sm rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              />
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left border-collapse text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                  <th className="py-3 px-4">No.</th>
+                  <th className="py-3 px-4">NIM</th>
+                  <th className="py-3 px-4">Nama Mahasiswa</th>
+                  <th className="py-3 px-4">Program Studi</th>
+                  <th className="py-3 px-4 text-center">Semester</th>
+                  <th className="py-3 px-4">Status Akademik</th>
+                  <th className="py-3 px-4 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {lecturerStudents
+                  .filter((student) => {
+                    const query = studentSearch.trim().toLowerCase();
+                    return !query || `${student.nim || ''} ${student.nama || ''}`.toLowerCase().includes(query);
+                  })
+                  .map((student, index) => (
+                    <tr key={student.id} className="hover:bg-emerald-50/40">
+                      <td className="py-3 px-4 text-slate-500">{index + 1}</td>
+                      <td className="py-3 px-4 font-mono text-xs">{student.nim || '-'}</td>
+                      <td className="py-3 px-4 font-semibold text-slate-900">{student.nama || '-'}</td>
+                      <td className="py-3 px-4 text-slate-700">{student.prodi || '-'}</td>
+                      <td className="py-3 px-4 text-center font-mono">{student.semesterAktif || '-'}</td>
+                      <td className="py-3 px-4">{student.statusAkademik || 'Belum diatur'}</td>
+                      <td className="py-3 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => onViewStudent(student)}
+                          className="inline-flex items-center rounded-md border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50"
+                        >
+                          Lihat Detail
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                {lecturerStudents.filter((student) => {
+                  const query = studentSearch.trim().toLowerCase();
+                  return !query || `${student.nim || ''} ${student.nama || ''}`.toLowerCase().includes(query);
+                }).length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="py-10 px-4 text-center text-sm text-slate-500">
+                      {studentSearch.trim() ? 'Mahasiswa tidak ditemukan.' : 'Belum ada mahasiswa bimbingan atau peserta mata kuliah Anda.'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
