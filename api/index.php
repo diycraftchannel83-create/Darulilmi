@@ -40,6 +40,46 @@ if($path==='/auth/me' && $method==='GET') { $u=requireUser($pdo,$d);out(['user'=
 if($path==='/public/frontpage' && $method==='GET') { $articles=array_values(array_filter($d['articles'],fn($a)=>($a['status']??'')==='published'));usort($articles,fn($a,$b)=>strcmp($b['publishedAt']??'',$a['publishedAt']??''));$ann=array_slice(array_values(array_filter($d['notifications'],fn($n)=>($n['targetRole']??'')==='semua')),0,6);out(['tahunAkademikAktif'=>$d['tahunAkademikAktif'],'stats'=>['totalMahasiswa'=>count($d['students']),'totalDosen'=>count($d['lecturers']),'totalMataKuliah'=>count($d['courses']),'totalProdi'=>count(array_filter($d['prodiList'],fn($p)=>(($p['status']??'')==='Aktif' && isAvailableProdi($p['nama']??''))))],'articles'=>$articles,'announcements'=>$ann]); }
 if($path==='/public/pmb' && $method==='POST') { $b['prodi']='Manajemen Pendidikan Islam (MPI)'; foreach(['nama','telepon','asalSekolah','prodi'] as $k)if(trim($b[$k]??'')==='')out(['error'=>'Nama, telepon, asal sekolah, dan program studi wajib diisi.'],400);$n=count($d['pmbApplications'])+1;$a=$b;$a['id']='pmb-'.bin2hex(random_bytes(4));$a['noPendaftaran']='PMB-2026-'.str_pad((string)$n,4,'0',STR_PAD_LEFT);$a['statusSeleksi']='menunggu';$a['createdAt']=date(DATE_ATOM);$d['pmbApplications'][]=$a;array_unshift($d['notifications'],['id'=>'ntf-'.bin2hex(random_bytes(4)),'judul'=>'Pendaftar PMB Baru: '.$a['nama'],'pesan'=>$a['nama'].' mendaftar ke Prodi '.$a['prodi'].'.','prioritas'=>'akademik','targetRole'=>'dosen','pengirim'=>'Sistem PMB STIT Darul Ilmi','createdAt'=>date(DATE_ATOM),'readBy'=>[]]);saveState($pdo,$d);out(['application'=>$a],201); }
 $u=requireUser($pdo,$d);
+// ---- Konsol payload sistem: khusus administrator ----
+if($path==='/system/payloads' && $method==='GET') {
+  requireRole($u,['admin']);
+  $payloads=[];
+  foreach($d as $key=>$value) {
+    if(is_array($value)) {
+      if($key==='users') $value=array_map('safeUser',$value);
+      $payloads[$key]=$value;
+    }
+  }
+  out(['payloads'=>$payloads,'generatedAt'=>date(DATE_ATOM)]);
+}
+if($path==='/system/payloads' && $method==='PUT') {
+  requireRole($u,['admin']);
+  $key=(string)($b['key']??'');
+  if($key==='' || !array_key_exists($key,$d) || !is_array($d[$key]) || !is_array($b['value']??null)) {
+    out(['error'=>'Nama tabel tidak valid atau payload harus berupa array JSON.'],400);
+  }
+  if(in_array($key,['sessions','siakad_sessions','adminClaimed'],true)) {
+    out(['error'=>'Payload sistem ini tidak dapat diubah melalui editor.'],403);
+  }
+  $encoded=json_encode($b['value'],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+  if($encoded===false || strlen($encoded)>5*1024*1024) out(['error'=>'Payload tidak valid atau melebihi batas 5 MB.'],413);
+  $value=$b['value'];
+  if($key==='users') {
+    // Hash kata sandi tidak pernah dibaca/ditulis dari editor JSON.
+    $existingHashes=[];
+    foreach(($d['users']??[]) as $existingUser) if(!empty($existingUser['id'])) $existingHashes[(string)$existingUser['id']]=$existingUser['passwordHash']??null;
+    foreach($value as &$editedUser) {
+      if(!is_array($editedUser)) continue;
+      $id=(string)($editedUser['id']??'');
+      unset($editedUser['passwordHash']);
+      if($id!=='' && array_key_exists($id,$existingHashes) && $existingHashes[$id]!==null) $editedUser['passwordHash']=$existingHashes[$id];
+    }
+    unset($editedUser);
+  }
+  $d[$key]=$value;
+  saveState($pdo,$d);
+  out(['ok'=>true,'key'=>$key,'count'=>count($value),'message'=>'Payload tabel berhasil disimpan.']);
+}
 if($path==='/notifications' && $method==='GET') { $items=array_values(array_filter($d['notifications'],fn($n)=>($u['role']??'')==='admin'||(!empty($n['targetUserId'])?($n['targetUserId']===$u['id']):in_array($n['targetRole']??'', ['semua',$u['role']],true))));out(['notifications'=>$items]); }
 if(preg_match('#^/notifications/([^/]+)/read$#',$path,$m)&&$method==='PATCH'){foreach($d['notifications'] as &$n)if(($n['id']??'')===$m[1]){if(!in_array($u['id'],$n['readBy']??[],true))$n['readBy'][]=$u['id'];saveState($pdo,$d);out(['notification'=>$n]);}unset($n);out(['error'=>'Notifikasi tidak ditemukan.'],404);}
 if($path==='/notifications'&&$method==='POST'){requireRole($u,['admin','dosen']);if(trim($b['judul']??'')===''||trim($b['pesan']??'')==='')out(['error'=>'Judul dan isi pengumuman wajib diisi.'],400);$n=['id'=>'ntf-'.bin2hex(random_bytes(4)),'judul'=>trim($b['judul']),'pesan'=>trim($b['pesan']),'prioritas'=>$b['prioritas']??'penting','targetRole'=>$b['targetRole']??'semua','pengirim'=>$u['name'],'createdAt'=>date(DATE_ATOM),'readBy'=>[]];array_unshift($d['notifications'],$n);$d['notifications']=array_slice($d['notifications'],0,100);saveState($pdo,$d);out(['notification'=>$n],201);}
