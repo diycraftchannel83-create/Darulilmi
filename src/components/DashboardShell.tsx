@@ -18,6 +18,8 @@ export interface NavItem {
 interface DashboardShellProps {
   user: AuthUser;
   lecturerGender?: 'Laki-laki' | 'Perempuan';
+  lecturerFullName?: string;
+  lecturerTitle?: string;
   navItems: NavItem[];
   activeTab: string;
   onSelectTab: (id: string) => void;
@@ -33,6 +35,8 @@ interface DashboardShellProps {
 export const DashboardShell: React.FC<DashboardShellProps> = ({
   user,
   lecturerGender,
+  lecturerFullName,
+  lecturerTitle,
   navItems,
   activeTab,
   onSelectTab,
@@ -49,6 +53,10 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
 
   const unreadCount = (Array.isArray(notifications) ? notifications : []).filter((n) => !Array.isArray(n.readBy) || !n.readBy.includes(user.id)).length;
   const activeLabel = navItems.find((n) => n.id === activeTab)?.label || 'Dasbor';
+  const lecturerDisplayName = [lecturerFullName || user.name, lecturerTitle]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(', ');
 
   const roleLabel =
     user.role === 'admin'
@@ -206,7 +214,9 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                 </div>
               )}
               <span className="text-xs sm:text-sm font-semibold text-emerald-900 truncate max-w-[150px] sm:max-w-xs">
-                Assalamualaikum{user.role === 'dosen' ? (lecturerGender === 'Laki-laki' ? ' Bapak' : lecturerGender === 'Perempuan' ? ' Ibu' : '') : ''} {user.name}
+                {user.role === 'dosen'
+                  ? `Assalamualaikum ${lecturerGender === 'Laki-laki' ? 'Bapak' : lecturerGender === 'Perempuan' ? 'Ibu' : ''} ${lecturerDisplayName}`.replace(/\s+/g, ' ').trim()
+                  : `Assalamualaikum ${user.name}`}
               </span>
             </div>
 
