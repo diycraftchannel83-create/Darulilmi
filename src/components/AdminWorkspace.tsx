@@ -276,9 +276,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [lecEmail, setLecEmail] = useState('');
   const [lecTelepon, setLecTelepon] = useState('');
   const [lecProdi, setLecProdi] = useState(PRODI_OPTIONS[0]);
-  const [lecJabatan, setLecJabatan] = useState('Lektor');
-  const [lecturerJabatanDrafts, setLecturerJabatanDrafts] = useState<Record<string, string>>({});
-  const [savingLecturerJabatanId, setSavingLecturerJabatanId] = useState<string | null>(null);
+  const [lecJabatan, setLecJabatan] = useState('Dosen Tetap');
   const [lecAlamat, setLecAlamat] = useState<CascadingAddress>(DEFAULT_ADDRESS);
   const [lecPendidikan, setLecPendidikan] = useState<LecturerEducation>(EMPTY_EDUCATION);
   const [lecPhotoUrl, setLecPhotoUrl] = useState('');
@@ -724,30 +722,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       setLecPhotoUrl('');
     }
     setLecModalOpen(true);
-  };
-
-  const handleSaveLecturerJabatan = async (lecturer: Lecturer) => {
-    const jabatanFungsional = lecturerJabatanDrafts[lecturer.id] ?? lecturer.jabatanFungsional ?? 'Lektor';
-    if (jabatanFungsional === lecturer.jabatanFungsional) return;
-    setSavingLecturerJabatanId(lecturer.id);
-    setMasterFeedback('');
-    try {
-      await apiFetch(`/api/lecturers/${lecturer.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ jabatanFungsional }),
-      });
-      setMasterFeedback(`Jabatan fungsional ${lecturer.nama} berhasil diperbarui menjadi ${jabatanFungsional}.`);
-      setLecturerJabatanDrafts((current) => {
-        const next = { ...current };
-        delete next[lecturer.id];
-        return next;
-      });
-      await onRefresh();
-    } catch (err) {
-      setMasterFeedback(err instanceof Error ? err.message : 'Gagal memperbarui jabatan fungsional dosen.');
-    } finally {
-      setSavingLecturerJabatanId(null);
-    }
   };
 
   const handleSaveLecturer = async (e: React.FormEvent) => {
@@ -1908,26 +1882,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                         </td>
                         <td className="py-3 px-4 text-xs text-slate-700">
                           <div className="font-medium">{l.prodi}</div>
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <select
-                              aria-label={`Jabatan fungsional ${l.nama}`}
-                              value={lecturerJabatanDrafts[l.id] ?? l.jabatanFungsional ?? 'Lektor'}
-                              onChange={(e) => setLecturerJabatanDrafts((current) => ({ ...current, [l.id]: e.target.value }))}
-                              className="max-w-[170px] rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
-                            >
-                              {['Tenaga Pengajar', 'Asisten Ahli', 'Lektor', 'Lektor Kepala', 'Guru Besar'].map((jabatan) => (
-                                <option key={jabatan} value={jabatan}>{jabatan}</option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              disabled={savingLecturerJabatanId === l.id || (lecturerJabatanDrafts[l.id] ?? l.jabatanFungsional ?? 'Lektor') === (l.jabatanFungsional ?? 'Lektor')}
-                              onClick={() => handleSaveLecturerJabatan(l)}
-                              className="rounded-md bg-emerald-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300"
-                            >
-                              {savingLecturerJabatanId === l.id ? 'Menyimpan…' : 'Simpan'}
-                            </button>
-                          </div>
+                          <div className="mt-1 text-slate-600">{l.jabatanFungsional || 'Belum diatur'}</div>
                         </td>
                         <td className="py-3 px-4 text-xs text-slate-600">
                           {l.alamat.alamatJalan}, {l.alamat.kelurahanDesa}, {l.alamat.kecamatan},{' '}
@@ -2568,6 +2523,21 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                         <option key={p} value={p}>
                           {p}
                         </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Jabatan / Tugas</label>
+                    <select
+                      value={lecJabatan}
+                      onChange={(e) => setLecJabatan(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                      {!['Ketua', 'Wakil Ketua I', 'Wakil Ketua II', 'Wakil Ketua III', 'Ketua Prodi', 'Dosen Tetap', 'Dosen Tidak Tetap'].includes(lecJabatan) && lecJabatan && (
+                        <option value={lecJabatan}>{lecJabatan} (data lama)</option>
+                      )}
+                      {['Ketua', 'Wakil Ketua I', 'Wakil Ketua II', 'Wakil Ketua III', 'Ketua Prodi', 'Dosen Tetap', 'Dosen Tidak Tetap'].map((jabatan) => (
+                        <option key={jabatan} value={jabatan}>{jabatan}</option>
                       ))}
                     </select>
                   </div>
