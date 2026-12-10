@@ -145,6 +145,20 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   onViewLecturer,
   onRefresh,
 }) => {
+  // API data may come from an older/partially migrated database. Keep the admin
+  // dashboard render-safe when the academic report has no overview object.
+  const safeOverview = report?.overview ?? {
+    totalMahasiswa: 0,
+    totalDosen: 0,
+    totalMataKuliah: 0,
+    rataRataIpk: 0,
+    krsDisetujui: 0,
+    krsMenunggu: 0,
+    krsDitolak: 0,
+    uktTerbayarNominal: 0,
+    uktTotalNominal: 0,
+  };
+
   const prodiOptions = useMemo(
     () => (prodiList.length > 0 ? prodiList.map((p) => p.nama) : PRODI_OPTIONS),
     [prodiList]
@@ -685,35 +699,35 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             <div className="bg-white border border-slate-200 rounded-xl p-5">
               <p className="text-xs text-slate-500">Total Mahasiswa / Dosen</p>
               <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900">
-                {report.overview.totalMahasiswa} / {report.overview.totalDosen}
+                {safeOverview.totalMahasiswa} / {safeOverview.totalDosen}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                {report.overview.totalMataKuliah} Mata Kuliah Aktif
+                {safeOverview.totalMataKuliah} Mata Kuliah Aktif
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-5">
               <p className="text-xs text-slate-500">Rata-rata IPK Kampus</p>
               <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-emerald-700">
-                {report.overview.rataRataIpk.toFixed(2)}
+                {(safeOverview.rataRataIpk ?? 0).toFixed(2)}
               </p>
               <p className="mt-1 text-xs text-slate-500">Skala 4.00 Kumulatif</p>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-5">
               <p className="text-xs text-slate-500">Status KRS Semester Aktif</p>
               <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900">
-                {report.overview.krsDisetujui} Disetujui
+                {safeOverview.krsDisetujui} Disetujui
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                {report.overview.krsMenunggu} Menunggu PA · {report.overview.krsDitolak} Ditolak
+                {safeOverview.krsMenunggu} Menunggu PA · {safeOverview.krsDitolak} Ditolak
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-5">
               <p className="text-xs text-slate-500">Realisasi Pembayaran UKT</p>
               <p className="mt-1.5 text-xl font-bold font-mono tabular-nums text-emerald-700">
-                {formatRupiah(report.overview.uktTerbayarNominal)}
+                {formatRupiah(safeOverview.uktTerbayarNominal)}
               </p>
               <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
-                Dari total {formatRupiah(report.overview.uktTotalNominal)}
+                Dari total {formatRupiah(safeOverview.uktTotalNominal)}
               </p>
             </div>
           </div>
