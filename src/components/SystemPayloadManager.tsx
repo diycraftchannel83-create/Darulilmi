@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Download, RefreshCw, Save, Search, ShieldCheck, Table2 } from 'lucide-react';
+import { AlertTriangle, Download, RefreshCw, Save, Search, ShieldCheck, Table2, Upload } from 'lucide-react';
 import { apiFetch } from '../utils/apiClient';
 
 type PayloadMap = Record<string, unknown[]>;
@@ -13,6 +13,7 @@ export const SystemPayloadManager: React.FC = () => {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [generatedAt, setGeneratedAt] = useState('');
@@ -61,6 +62,44 @@ export const SystemPayloadManager: React.FC = () => {
     anchor.download = 'siakad-payload-backup.json';
     anchor.click();
     URL.revokeObjectURL(url);
+  };
+
+  const importBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    setFeedback('');
+    if (file.size > 20 * 1024 * 1024) {
+      setError('Ukuran file cadangan melebihi batas 20 MB.');
+      return;
+    }
+    let backup: { payloads?: PayloadMap };
+    try {
+      backup = JSON.parse(await file.text()) as { payloads?: PayloadMap };
+    } catch {
+      setError('File cadangan bukan JSON yang valid atau rusak.');
+      return;
+    }
+    if (!backup.payloads || typeof backup.payloads !== 'object' || Array.isArray(backup.payloads)) {
+      setError('Struktur file tidak dikenali. Pilih file backup SIAKAD yang dibuat dari menu ini.');
+      return;
+    }
+    const tableCount = Object.keys(backup.payloads).length;
+    if (!window.confirm('IMPORT SELURUH DATABASE?\\n\\n' + tableCount + ' tabel payload akan diganti dengan isi file "' + file.name + '". Data terbaru di website akan tertimpa. Hash kata sandi akun yang sudah ada akan dipertahankan. Pastikan Anda sudah mengunduh backup kondisi saat ini.')) return;
+    setImporting(true);
+    try {
+      const result = await apiFetch<{ message?: string; tables?: number }>('/api/system/payloads/import', {
+        method: 'POST',
+        body: JSON.stringify({ payloads: backup.payloads }),
+      });
+      setFeedback(result?.message || 'Pemulihan seluruh payload database berhasil.');
+      await loadPayloads(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengimpor cadangan database.');
+    } finally {
+      setImporting(false);
+    }
   };
 
   const savePayload = async () => {
@@ -137,7 +176,11 @@ export const SystemPayloadManager: React.FC = () => {
               <p className="text-xs text-slate-500">{selectedKey ? formatCount(payloads[selectedKey] || []) + ' baris data' : 'Pilih tabel di sebelah kiri.'}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={downloadBackup} disabled={!Object.keys(payloads).length} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download className="h-4 w-4" /> Unduh Cadangan</button>
+              <button type="button" onClick={downloadBackup} disabled={!Object.keys(payloads).length || loading || importing} className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"><Download className="h-4 w-4" /> Backup Seluruh Database</button>
+              <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50 ${importing || loading ? 'pointer-events-none opacity-50' : ''}`}>
+                <Upload className="h-4 w-4" /> {importing ? 'Mengimpor...' : 'Import Seluruh Database'}
+                <input type="file" accept=".json,application/json" className="hidden" disabled={importing || loading} onChange={(event) => void importBackup(event)} />
+              </label>
               <button type="button" onClick={() => selectTable(selectedKey)} disabled={!selectedKey} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Batalkan Edit</button>
               <button type="button" onClick={() => void savePayload()} disabled={!selectedKey || saving || loading} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Menyimpan...' : 'Simpan Tabel'}</button>
             </div>
@@ -145,7 +188,7 @@ export const SystemPayloadManager: React.FC = () => {
 
           <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>Editor lanjutan JSON. Jangan menghapus field <strong>id</strong> atau mengubah relasi seperti <strong>studentId</strong>, <strong>userId</strong>, dan <strong>dosenPaId</strong> tanpa memahami dampaknya. Unduh cadangan sebelum menyimpan.</p>
+            <p>Editor lanjutan JSON. Jangan menghapus field <strong>id</strong> atau mengubah relasi seperti <strong>studentId</strong>, <strong>userId</strong>, dan <strong>dosenPaId</strong> tanpa memahami dampaknya. Gunakan Backup Seluruh Database sebelum melakukan import. Import akan mengganti seluruh tabel payload sekaligus.</p>
           </div>
 
           {feedback && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">{feedback}</p>}
