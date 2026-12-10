@@ -8,6 +8,59 @@ const MAX_RAW_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
  * Memvalidasi dan mengecilkan foto profil di browser menggunakan Canvas
  * agar ukuran ringan, aman, dan tajam saat ditampilkan di dashboard.
  */
+
+/**
+ * Mengolah foto sampul artikel agar tajam namun tetap ringan untuk disimpan
+ * bersama data CMS. Ukuran terpanjang dibatasi 1600px.
+ */
+export async function processArticleCoverFile(file: File): Promise<string> {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    throw new Error('Format sampul harus JPG, PNG, atau WebP.');
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('Ukuran foto sampul maksimal 5 MB.');
+  }
+
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === 'string'
+      ? resolve(reader.result)
+      : reject(new Error('Gagal membaca foto sampul.'));
+    reader.onerror = () => reject(new Error('Gagal membaca foto sampul.'));
+    reader.readAsDataURL(file);
+  });
+
+  return new Promise<string>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let width = img.naturalWidth || img.width;
+      let height = img.naturalHeight || img.height;
+      if (!width || !height) {
+        reject(new Error('Dimensi foto sampul tidak valid.'));
+        return;
+      }
+      const maxDimension = 1600;
+      const scale = Math.min(1, maxDimension / Math.max(width, height));
+      width = Math.max(1, Math.round(width * scale));
+      height = Math.max(1, Math.round(height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        reject(new Error('Browser tidak dapat memproses foto sampul.'));
+        return;
+      }
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, width, height);
+      context.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', 0.86));
+    };
+    img.onerror = () => reject(new Error('File bukan gambar yang valid.'));
+    img.src = dataUrl;
+  });
+}
+
 export async function processProfilePhotoFile(file: File): Promise<string> {
   if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
     throw new Error('Format foto harus berupa JPG, PNG, atau WebP.');
