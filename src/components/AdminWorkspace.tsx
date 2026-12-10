@@ -2596,7 +2596,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 <CascadingAddressInput
                   value={lecAlamat}
                   onChange={setLecAlamat}
-                  labelPrefix="Alamat Domisili Dosen Berjenjang (Dari Bawah ke Provinsi)"
+                  labelPrefix="Alamat Domisili"
                 />
 
                 <div className="space-y-3 border-t border-slate-200 pt-3">
