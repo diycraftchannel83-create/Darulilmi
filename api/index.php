@@ -432,7 +432,44 @@ if($path==='/notifications'&&$method==='POST'){requireRole($u,['admin','dosen'])
 if(preg_match('#^/payments/([^/]+)/pay$#',$path,$m)&&$method==='POST') { $u=requireUser($pdo,$d); foreach($d['payments'] as &$p)if(($p['id']??'')===$m[1]){if(($u['role']??'')==='mahasiswa'&&($p['studentId']??'')!==($u['linkedProfileId']??''))out(['error'=>'Tidak berhak membayar tagihan ini.'],403);$p['status']='lunas';$p['metode']=$b['metode']??'Transfer bank';$p['paidAt']=date(DATE_ATOM);$p['verifiedAt']=date(DATE_ATOM);$p['referensiBayar']='TRX-'.strtoupper(bin2hex(random_bytes(4)));saveState($pdo,$d);out(['payment'=>$p]);}unset($p);out(['error'=>'Tagihan tidak ditemukan.'],404); }
 if(preg_match('#^/payments/([^/]+)/verify$#',$path,$m)&&$method==='POST') { requireRole($u,['admin']);foreach($d['payments'] as &$p)if(($p['id']??'')===$m[1]){$p['status']='lunas';$p['paidAt']=$p['paidAt']??date(DATE_ATOM);$p['verifiedAt']=date(DATE_ATOM);saveState($pdo,$d);out(['payment'=>$p]);}unset($p);out(['error'=>'Tagihan tidak ditemukan.'],404); }
 if($path==='/payments/generate'&&$method==='POST') { requireRole($u,['admin']);$stu=null;foreach($d['students'] as $x)if(($x['id']??'')===($b['studentId']??''))$stu=$x;if(!$stu||trim($b['komponen']??'')===''||empty($b['nominal']))out(['error'=>'Mahasiswa, komponen, dan nominal wajib diisi.'],400);$item=['id'=>newId('pay'),'studentId'=>$stu['id'],'nim'=>$stu['nim']??'','studentName'=>$stu['nama']??'','prodi'=>$stu['prodi']??'','semester'=>(int)($b['semester']??$stu['semesterAktif']??1),'tahunAkademik'=>$d['tahunAkademikAktif'],'komponen'=>trim($b['komponen']),'nominal'=>(float)$b['nominal'],'jatuhTempo'=>$b['jatuhTempo']??date('Y-m-d',strtotime('+30 days')),'status'=>'belum_bayar','virtualAccount'=>'88001'.preg_replace('/\D/','',$stu['nim']??'')];array_unshift($d['payments'],$item);saveState($pdo,$d);out(['payment'=>$item],201); }
-if($path==='/grades/batch'&&$method==='POST') { requireRole($u,['admin','dosen']);$course=null;foreach($d['courses'] as $c)if(($c['id']??'')===($b['courseId']??''))$course=$c;if(!$course||!is_array($b['entries']??null))out(['error'=>'Mata kuliah dan daftar nilai wajib diisi.'],400);$count=0;foreach($b['entries'] as $entry){$stu=null;foreach($d['students'] as $x)if(($x['id']??'')===($entry['studentId']??''))$stu=$x;if(!$stu)continue;$t=(float)($entry['tugas']??0);$uts=(float)($entry['uts']??0);$uas=(float)($entry['uas']??0);$final=round($t*.3+$uts*.3+$uas*.4,2);$letter=$final>=85?'A':($final>=75?'B':($final>=60?'C':($final>=50?'D':'E')));$row=['id'=>newId('grd'),'studentId'=>$stu['id'],'courseId'=>$course['id'],'courseCode'=>$course['kode']??'','courseName'=>$course['nama']??'','sks'=>$course['sks']??0,'semester'=>$stu['semesterAktif']??1,'tahunAkademik'=>$d['tahunAkademikAktif'],'tugas'=>$t,'uts'=>$uts,'uas'=>$uas,'nilaiAkhir'=>$final,'nilaiHuruf'=>$letter,'bobotMutu'=>['A'=>4,'B'=>3,'C'=>2,'D'=>1,'E'=>0][$letter],'published'=>$entry['published']??true,'updatedAt'=>date(DATE_ATOM),'updatedBy'=>$u['name']];$found=false;foreach($d['grades'] as &$g)if(($g['studentId']??'')===$stu['id']&&($g['courseId']??'')===$course['id']&&($g['semester']??0)===($stu['semesterAktif']??1)){$g=$row;$found=true;break;}unset($g);if(!$found)$d['grades'][]=$row;$count++;}saveState($pdo,$d);out(['ok'=>true,'updatedCount'=>$count,'grades'=>$d['grades']]); }
+if($path==='/grades/batch'&&$method==='POST') {
+ requireRole($u,['admin','dosen']);
+ $course=null;
+ foreach(($d['courses']??[]) as $c) if(($c['id']??'')===($b['courseId']??'')) { $course=$c; break; }
+ if(!$course||!is_array($b['entries']??null)) out(['error'=>'Mata kuliah dan daftar nilai wajib diisi.'],400);
+ // Dosen hanya boleh mengelola nilai mata kuliah yang secara resmi ditugaskan kepadanya.
+ if(($u['role']??'')==='dosen' && (string)($course['dosenId']??'') !== (string)($u['linkedProfileId']??'')) {
+   out(['error'=>'Akses ditolak. Anda hanya dapat memberi atau mengubah nilai pada mata kuliah yang Anda ampu.'],403);
+ }
+ $count=0;
+ foreach($b['entries'] as $entry) {
+   $stu=null;
+   foreach(($d['students']??[]) as $x) if(($x['id']??'')===($entry['studentId']??'')) { $stu=$x; break; }
+   if(!$stu) continue;
+   // Mahasiswa yang dinilai harus tercatat mengambil mata kuliah ini (KRS) atau termasuk kelas/prodi dan semester mata kuliah.
+   $hasKrs=false;
+   foreach(($d['krs']??[]) as $k) {
+     if(($k['studentId']??'')===($stu['id']??'') && is_array($k['courseIds']??null) && in_array($course['id'],$k['courseIds'],true)) { $hasKrs=true; break; }
+   }
+   $eligible=$hasKrs || (($stu['prodi']??'')===($course['prodi']??'') && (int)($stu['semesterAktif']??0)===(int)($course['semester']??-1));
+   if(!$eligible) {
+     if(($u['role']??'')==='dosen') out(['error'=>'Mahasiswa '.($stu['nama']??'terpilih').' tidak terdaftar pada mata kuliah ini.'],403);
+     continue;
+   }
+   $t=(float)($entry['tugas']??0); $uts=(float)($entry['uts']??0); $uas=(float)($entry['uas']??0);
+   if($t<0||$t>100||$uts<0||$uts>100||$uas<0||$uas>100) out(['error'=>'Nilai tugas, UTS, dan UAS harus berada pada rentang 0–100.'],400);
+   $final=round($t*.3+$uts*.3+$uas*.4,2);
+   $letter=$final>=85?'A':($final>=75?'B':($final>=60?'C':($final>=50?'D':'E')));
+   $row=['id'=>newId('grd'),'studentId'=>$stu['id'],'courseId'=>$course['id'],'courseCode'=>$course['kode']??'','courseName'=>$course['nama']??'','sks'=>$course['sks']??0,'semester'=>$stu['semesterAktif']??1,'tahunAkademik'=>$d['tahunAkademikAktif'],'tugas'=>$t,'uts'=>$uts,'uas'=>$uas,'nilaiAkhir'=>$final,'nilaiHuruf'=>$letter,'bobotMutu'=>['A'=>4,'B'=>3,'C'=>2,'D'=>1,'E'=>0][$letter],'published'=>$entry['published']??true,'updatedAt'=>date(DATE_ATOM),'updatedBy'=>$u['name']];
+   $found=false;
+   foreach($d['grades'] as &$g) if(($g['studentId']??'')===$stu['id']&&($g['courseId']??'')===$course['id']&&($g['semester']??0)===($stu['semesterAktif']??1)) { $row['id']=$g['id']??$row['id']; $g=$row; $found=true; break; }
+   unset($g);
+   if(!$found) $d['grades'][]=$row;
+   $count++;
+ }
+ saveState($pdo,$d);
+ out(['ok'=>true,'updatedCount'=>$count,'grades'=>$d['grades']]);
+}
 // ---- API umum modul akademik: CRUD berbasis state JSON di MySQL ----
 $collections=[
  '/pmb'=>['pmbApplications','applications',['admin','dosen']],
