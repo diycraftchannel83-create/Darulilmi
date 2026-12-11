@@ -362,7 +362,7 @@ export async function exportTranscriptPdf(
   autoTable(doc, {
     startY: startY + 25,
     head: [['Smt', 'Kode MK', 'Mata Kuliah', 'SKS', 'Nilai Akhir', 'Huruf', 'Mutu (KxN)']],
-    body: publishedGrades.map((g) => [
+    body: publishedGrades.length ? publishedGrades.map((g) => [
       String(g.semester),
       g.courseCode,
       g.courseName,
@@ -370,7 +370,7 @@ export async function exportTranscriptPdf(
       g.nilaiAkhir.toFixed(1),
       g.nilaiHuruf,
       (g.bobotMutu * g.sks).toFixed(2),
-    ]) : [['-', '-', 'Data mata kuliah tidak ditemukan pada master data. Periksa kembali pilihan KRS.', '-', '-', '-']],
+    ]) : [['-', '-', 'Belum ada nilai yang dipublikasikan.', '-', '-', '-', '-']],
     theme: 'grid',
     headStyles: { fillColor: [4, 120, 87], textColor: 255, fontSize: 8.5 },
     bodyStyles: { fontSize: 8.5 },
@@ -488,7 +488,7 @@ export async function exportKrsPdf(
       String(Number(course.sks) || 0),
       String(course.semester ?? krs.semester ?? '-'),
       [course.hari, course.jamMulai && course.jamSelesai ? `${course.jamMulai}-${course.jamSelesai}` : ''].filter(Boolean).join(' / ') || '-',
-    ]),
+    ]) : [['-', '-', 'Data mata kuliah tidak ditemukan pada master data. Periksa kembali pilihan KRS.', '-', '-', '-']],
     theme: 'grid',
     headStyles: { fillColor: [4, 120, 87], textColor: 255, fontSize: 8.5 },
     bodyStyles: { fontSize: 8.5 },
