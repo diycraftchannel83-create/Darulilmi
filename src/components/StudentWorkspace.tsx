@@ -345,7 +345,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
         }),
       });
       await onRefresh();
-      setProfileMsg('Foto profil, biodata mahasiswa, dan alamat berjenjang berhasil disimpan.');
+      setProfileMsg('Foto profil, biodata mahasiswa, dan alamat berhasil disimpan.');
     } catch (err) {
       setProfileMsg(err instanceof Error ? err.message : 'Gagal menyimpan profil.');
     } finally {
@@ -1036,7 +1036,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                 Kartu Hasil Studi (KHS) & Transkrip Nilai
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                Rekam nilai akademik per semester dan IPK kumulatif resmi berkop surat STIT Darul
+                Rekam nilai akademik per semester dan IPK kumulatif resmi STIT Darul
                 Ilmi Tasikmalaya.
               </p>
             </div>
@@ -1058,7 +1058,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition-colors whitespace-nowrap"
               >
                 <Download className="w-4 h-4" />
-                Unduh Transkrip PDF (Kop Surat)
+                Unduh Transkrip PDF
               </button>
             </div>
           </div>
@@ -1301,10 +1301,10 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
             <MapPin className="w-5 h-5 text-emerald-700" />
             <div>
               <h1 className="text-xl font-bold text-slate-900">
-                Biodata Lengkap Mahasiswa & Alamat Berjenjang
+                Biodata Lengkap Mahasiswa
               </h1>
               <p className="text-xs text-slate-500">
-                Data identitas diri, domisili berjenjang (Alamat Rumah hingga Provinsi), identitas
+                Data identitas diri, domisili, identitas
                 orang tua, dan asal sekolah SLTA/sederajat.
               </p>
             </div>
