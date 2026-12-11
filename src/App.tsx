@@ -318,6 +318,7 @@ export default function App() {
     { id: 'krs', label: 'KRS Online', icon: <CheckSquare className="w-4 h-4" /> },
     { id: 'jadwal', label: 'Jadwal Kuliah', icon: <Calendar className="w-4 h-4" /> },
     { id: 'transkrip', label: 'KHS & Transkrip Nilai', icon: <Award className="w-4 h-4" /> },
+    { id: 'ektm', label: 'e-KTM', icon: <CreditCard className="w-4 h-4" /> },
     { id: 'pembayaran', label: 'Pembayaran UKT', icon: <CreditCard className="w-4 h-4" /> },
     { id: 'perpustakaan', label: 'Perpustakaan Online', icon: <BookMarked className="w-4 h-4" /> },
     { id: 'laporan', label: 'Laporan & Cetak', icon: <FileText className="w-4 h-4" /> },
