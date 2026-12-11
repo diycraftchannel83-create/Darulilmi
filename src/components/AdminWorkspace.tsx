@@ -53,9 +53,11 @@ import { PmbViewerPanel } from './PmbViewerPanel';
 import { RichTextEditor } from './RichTextEditor';
 import { SystemPayloadManager } from './SystemPayloadManager';
 import { AdminReportTemplatePanel } from './AdminReportTemplatePanel';
+import { ReportCenterPanel } from './ReportCenterPanel';
 
 export type AdminTab =
   | 'rekapitulasi'
+  | 'laporan'
   | 'pmb'
   | 'perpustakaan'
   | 'artikel'
@@ -808,6 +810,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
   return (
     <div className="space-y-6">
+      {activeTab === 'laporan' && <ReportCenterPanel role="admin" />}
+
       {activeTab === 'rekapitulasi' && !report && (
         <section className="rounded-xl border border-amber-200 bg-white p-8 text-center shadow-sm">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-700">
