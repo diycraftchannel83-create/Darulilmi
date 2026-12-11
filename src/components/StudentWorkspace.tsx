@@ -189,6 +189,15 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
   const enrolledCourses = currentKrs
     ? courses.filter((c) => Array.isArray(currentKrs.courseIds) && currentKrs.courseIds.includes(c.id))
     : [];
+  // Gunakan SKS dari mata kuliah KRS sebagai sumber utama; data totalSks lama
+  // menjadi fallback agar KRS yang sudah disetujui tidak tampil 0 ketika field belum tersimpan.
+  const currentKrsCourseSks = enrolledCourses.reduce(
+    (sum, course) => sum + (Number(course.sks) || 0),
+    0
+  );
+  const currentKrsTotalSks = currentKrs
+    ? currentKrsCourseSks || Number(currentKrs.totalSks) || 0
+    : totalSelectedSks;
 
   const renderLecturerName = (dosenId: string) => {
     const l = lecturers.find((item) => item.id === dosenId);
@@ -472,7 +481,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                   : 'Belum Diajukan'}
               </p>
               <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
-                {currentKrs ? `${currentKrs.totalSks} / ${maxSks} SKS diambil` : '0 SKS'}
+                {currentKrs ? `${currentKrsTotalSks} / ${maxSks} SKS diambil` : '0 SKS'}
               </p>
             </div>
 
@@ -593,7 +602,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                 <div>
                   <p className="text-xs text-slate-500">SKS Dipilih / Maksimal</p>
                   <p className="text-xl font-bold font-mono tabular-nums text-emerald-700">
-                    {totalSelectedSks} / {maxSks} SKS
+                    {currentKrs ? currentKrsTotalSks : totalSelectedSks} / {maxSks} SKS
                   </p>
                 </div>
                 <div>
@@ -705,7 +714,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
               <div className="p-6">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-sm font-bold text-slate-900">Mata Kuliah yang Diajukan</h3>
-                  <span className="text-sm font-semibold text-emerald-700">{currentKrs.totalSks} SKS</span>
+                  <span className="text-sm font-semibold text-emerald-700">{currentKrsTotalSks} SKS</span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-sm">
