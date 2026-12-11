@@ -399,6 +399,7 @@ if($path==='/reports/academic'&&$method==='GET') {
  $approved=count(array_filter($activeKrs,static fn($x)=>($x['status']??'')==='disetujui'));
  $pending=count(array_filter($activeKrs,static fn($x)=>($x['status']??'')==='menunggu_pa'));
  $rejected=count(array_filter($activeKrs,static fn($x)=>($x['status']??'')==='ditolak'));
+ $submitted=count(array_filter($activeKrs,static fn($x)=>in_array(($x['status']??''),['menunggu_pa','disetujui','ditolak'],true)));
  $paidRows=array_values(array_filter($activePayments,static fn($x)=>($x['status']??'')==='lunas'));
  $totalUkt=$sum($activePayments,'nominal');
  $paidUkt=$sum($paidRows,'nominal');
