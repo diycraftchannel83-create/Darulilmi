@@ -175,8 +175,12 @@ export default function App() {
         const result = await apiFetch<{ user: AuthUser }>('/api/auth/me');
         if (cancelled || !result?.user) return;
         setUser(result.user);
-        await loadDashboardData(result.user);
+        // Tampilkan dashboard segera setelah sesi terverifikasi. Pemuatan data
+        // berjalan setelahnya agar API yang lambat tidak menahan seluruh layar.
         if (!cancelled) setViewMode('dashboard');
+        void loadDashboardData(result.user).catch((error) => {
+          console.error('Gagal memuat sebagian data dashboard:', error);
+        });
       } catch {
         if (!cancelled) setAuthToken(null);
       }
@@ -223,8 +227,11 @@ export default function App() {
     setAuthToken(token);
     setUser(authedUser);
     setAuthModalOpen(false);
-    await loadDashboardData(authedUser);
+    // Jangan menahan perpindahan layar karena salah satu endpoint data lambat.
     setViewMode('dashboard');
+    void loadDashboardData(authedUser).catch((error) => {
+      console.error('Gagal memuat sebagian data dashboard:', error);
+    });
   };
 
   const handleLogout = () => {
