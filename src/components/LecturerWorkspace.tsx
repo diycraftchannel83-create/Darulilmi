@@ -622,7 +622,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
                           {Number(krs.totalSks ?? 0)} SKS
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-600">
-                          {krs.validatedAt
+                          {krs.validatedAt && !Number.isNaN(new Date(krs.validatedAt).getTime())
                             ? new Date(krs.validatedAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })
                             : 'Tanggal tidak tersedia'}
                         </td>
