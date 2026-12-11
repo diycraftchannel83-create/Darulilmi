@@ -400,6 +400,7 @@ export default function App() {
             onSelectTab={setLecturerTab}
             userName={user.name}
             lecturer={lecturerProfile}
+            lecturers={lecturers}
             courses={courses}
             prodiList={prodiList}
             students={students}
