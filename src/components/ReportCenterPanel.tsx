@@ -6,7 +6,7 @@ import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import XlsxPopulate from 'xlsx-populate/browser/xlsx-populate';
 import { apiFetch } from '../utils/apiClient';
-import { exportMasterKrsReportPdf } from '../utils/exportReports';
+import { exportMasterKrsReportPdf } from '../utils/exportKrsReport';
 
 type Kind = 'krs'|'khs'|'transkrip'|'mahasiswa'|'dosen'|'akademik'|'pembayaran'|'umum';
 interface Template { id:string; reportType:Kind; name:string; fileName:string; fileType:'DOCX'|'XLSX'; fileBase64:string; version:number; active:boolean; }
