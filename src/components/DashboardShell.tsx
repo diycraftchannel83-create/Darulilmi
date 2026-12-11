@@ -125,7 +125,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           )}
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-emerald-300 truncate">{roleLabel}</p>
-            <p className="mt-0.5 text-sm font-semibold text-white truncate">{user.name}</p>
+            <p className="mt-0.5 text-sm font-semibold text-white truncate">{user.role === 'dosen' ? lecturerDisplayName : user.name}</p>
             <p className="text-[11px] text-emerald-300/80 truncate font-mono">{user.email}</p>
           </div>
         </div>
