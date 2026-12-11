@@ -101,13 +101,14 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
   onViewStudent,
   onRefresh,
 }) => {
+  // Akun dosen hanya melihat dan mengelola mata kuliah yang ditugaskan kepadanya.
   const myCourses = useMemo(
-    () => (lecturer ? courses.filter((c) => c.dosenId === lecturer.id) : courses),
+    () => (lecturer ? courses.filter((c) => c.dosenId === lecturer.id) : []),
     [courses, lecturer]
   );
 
   const [selectedCourseId, setSelectedCourseId] = useState<string>(
-    () => myCourses[0]?.id || courses[0]?.id || ''
+    () => myCourses[0]?.id || ''
   );
   const [scoreDrafts, setScoreDrafts] = useState<Record<string, ScoreDraft>>({});
   const [savingGrades, setSavingGrades] = useState(false);
@@ -147,10 +148,10 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
   const [credentialMsg, setCredentialMsg] = useState('');
 
   useEffect(() => {
-    if (!selectedCourseId && (myCourses[0]?.id || courses[0]?.id)) {
-      setSelectedCourseId(myCourses[0]?.id || courses[0]?.id || '');
+    if (!myCourses.some((course) => course.id === selectedCourseId)) {
+      setSelectedCourseId(myCourses[0]?.id || '');
     }
-  }, [myCourses, courses, selectedCourseId]);
+  }, [myCourses, selectedCourseId]);
 
   useEffect(() => {
     if (lecturer) {
@@ -166,7 +167,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
   }, [lecturer?.id, lecturer?.photoUrl]);
 
   const enrolledStudentsForCourse = useMemo(() => {
-    const course = courses.find((c) => c.id === selectedCourseId);
+    const course = myCourses.find((c) => c.id === selectedCourseId);
     if (!course) return [];
     const krsStudentIds = new Set(
       krsList.filter((k) => Array.isArray(k.courseIds) && k.courseIds.includes(course.id)).map((k) => k.studentId)
@@ -180,7 +181,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
         gradedStudentIds.has(s.id) ||
         (s.prodi === course.prodi && s.semesterAktif === course.semester)
     );
-  }, [courses, selectedCourseId, krsList, grades, students]);
+  }, [myCourses, selectedCourseId, krsList, grades, students]);
 
   useEffect(() => {
     const nextDrafts: Record<string, ScoreDraft> = {};
@@ -702,7 +703,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
                 }}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-700"
               >
-                {courses.map((c) => (
+                {myCourses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.kode} — {c.nama} ({c.kelas})
                   </option>
