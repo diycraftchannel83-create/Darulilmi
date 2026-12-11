@@ -90,9 +90,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
   const currentKrs = useMemo(
     () =>
       student
-        ? krsList.find((k) => k.studentId === student.id && k.semester === student.semesterAktif) ||
-          krsList[0] ||
-          null
+        ? krsList.find((k) => k.studentId === student.id && k.semester === student.semesterAktif) || null
         : null,
     [krsList, student]
   );
@@ -646,109 +644,125 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
             )}
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Daftar Mata Kuliah Ditawarkan
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Centang mata kuliah untuk dimasukkan ke dalam rencana studi Anda.
+          {currentKrs && currentKrs.status !== 'draft' && currentKrs.status !== 'ditolak' ? (
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-5 border-b border-slate-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">KRS Semester {currentKrs.semester} — {currentKrs.tahunAkademik}</h2>
+                    <p className="mt-1 text-xs text-slate-500">KRS telah diajukan pada {currentKrs.submittedAt ? new Date(currentKrs.submittedAt).toLocaleString('id-ID') : '-'}</p>
+                  </div>
+                  <span className={`inline-flex items-center rounded-full px-3 py-1.5 text-xs font-semibold ${currentKrs.status === 'disetujui' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                    {currentKrs.status === 'disetujui' ? 'Disetujui Dosen PA' : 'Menunggu Persetujuan Dosen PA'}
+                  </span>
+                </div>
+                <p className="mt-3 text-sm text-slate-600">
+                  {currentKrs.status === 'disetujui'
+                    ? 'Pengajuan KRS semester ini telah disetujui. Form pengisian KRS ditutup.'
+                    : 'Pengajuan KRS Anda sedang menunggu pemeriksaan dan persetujuan Dosen Pembimbing Akademik. Form pengisian KRS ditutup sampai proses persetujuan selesai.'}
                 </p>
+                {currentKrs.catatanPA && (
+                  <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                    <span className="font-semibold">Catatan Dosen PA: </span>{currentKrs.catatanPA}
+                  </div>
+                )}
               </div>
-              <div className="flex flex-wrap items-center gap-4">
-                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={enableAutoApprove}
-                    onChange={(e) => setEnableAutoApprove(e.target.checked)}
-                    className="rounded border-slate-300 text-emerald-700"
-                  />
-                  Validasi Otomatis Dosen PA (jika lolos semua syarat)
-                </label>
-                <button
-                  type="button"
-                  disabled={submittingKrs || selectedCourseIds.length === 0}
-                  onClick={handleSubmitKrs}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition-colors disabled:opacity-50 whitespace-nowrap"
-                >
-                  <Send className="w-4 h-4" />
-                  {submittingKrs ? 'Memproses...' : 'Ajukan KRS'}
-                </button>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                    <th className="py-3 px-4">Pilih</th>
-                    <th className="py-3 px-4">Kode</th>
-                    <th className="py-3 px-4">Mata Kuliah</th>
-                    <th className="py-3 px-4 text-right">SKS</th>
-                    <th className="py-3 px-4">Kelas</th>
-                    <th className="py-3 px-4">Jadwal & Ruang</th>
-                    <th className="py-3 px-4">Dosen Pengampu</th>
-                    <th className="py-3 px-4 text-right">Kuota</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {courses.map((course) => {
-                    const checked = selectedCourseIds.includes(course.id);
-                    const full = course.terisi >= course.kuota;
-                    return (
-                      <tr
-                        key={course.id}
-                        className={`hover:bg-slate-50 transition-colors ${
-                          checked ? 'bg-emerald-50/50' : ''
-                        }`}
-                      >
-                        <td className="py-3 px-4">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={full && !checked}
-                            onChange={() => toggleCourse(course)}
-                            className="w-4 h-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-700"
-                          />
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-700">
-                          {course.kode}
-                        </td>
-                        <td className="py-3 px-4 font-medium text-slate-900">
-                          {course.nama}
-                          <span className="block text-xs font-normal text-slate-500">
-                            {course.prodi} · Smt {course.semester}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold">
-                          {course.sks}
-                        </td>
-                        <td className="py-3 px-4 text-xs font-mono text-slate-700">
-                          {course.kelas}
-                        </td>
-                        <td className="py-3 px-4 text-xs text-slate-700">
-                          <span className="font-semibold">{course.hari}</span>,{' '}
-                          <span className="font-mono tabular-nums">
-                            {course.jamMulai}-{course.jamSelesai}
-                          </span>
-                          <span className="block text-slate-500">{course.ruang}</span>
-                        </td>
-                        <td className="py-3 px-4 text-xs text-slate-700">
-                          {renderLecturerName(course.dosenId)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
-                          <span className={full ? 'text-red-600 font-semibold' : 'text-slate-700'}>
-                            {course.terisi}/{course.kuota}
-                          </span>
-                        </td>
+              <div className="p-6">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-slate-900">Mata Kuliah yang Diajukan</h3>
+                  <span className="text-sm font-semibold text-emerald-700">{currentKrs.totalSks} SKS</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                        <th className="py-3 px-4">Kode</th>
+                        <th className="py-3 px-4">Mata Kuliah</th>
+                        <th className="py-3 px-4 text-right">SKS</th>
+                        <th className="py-3 px-4">Kelas</th>
+                        <th className="py-3 px-4">Jadwal & Ruang</th>
+                        <th className="py-3 px-4">Dosen Pengampu</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {courses.filter((course) => Array.isArray(currentKrs.courseIds) && currentKrs.courseIds.includes(course.id)).map((course) => (
+                        <tr key={course.id}>
+                          <td className="py-3 px-4 font-mono text-xs">{course.kode}</td>
+                          <td className="py-3 px-4 font-medium text-slate-900">{course.nama}</td>
+                          <td className="py-3 px-4 text-right font-mono">{course.sks}</td>
+                          <td className="py-3 px-4 text-xs">{course.kelas}</td>
+                          <td className="py-3 px-4 text-xs">{course.hari}, {course.jamMulai}-{course.jamSelesai}<span className="block text-slate-500">{course.ruang}</span></td>
+                          <td className="py-3 px-4 text-xs">{renderLecturerName(course.dosenId)}</td>
+                        </tr>
+                      ))}
+                      {courses.filter((course) => Array.isArray(currentKrs.courseIds) && currentKrs.courseIds.includes(course.id)).length === 0 && (
+                        <tr><td colSpan={6} className="py-6 text-center text-sm text-slate-500">Rincian mata kuliah tidak tersedia pada data penawaran saat ini.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Daftar Mata Kuliah Ditawarkan</h2>
+                  <p className="text-xs text-slate-500">
+                    {currentKrs?.status === 'ditolak'
+                      ? 'Pengajuan sebelumnya ditolak. Perhatikan catatan Dosen PA, perbarui pilihan mata kuliah, lalu ajukan kembali.'
+                      : 'Centang mata kuliah untuk dimasukkan ke dalam rencana studi Anda.'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input type="checkbox" checked={enableAutoApprove} onChange={(e) => setEnableAutoApprove(e.target.checked)} className="rounded border-slate-300 text-emerald-700" />
+                    Validasi Otomatis Dosen PA (jika lolos semua syarat)
+                  </label>
+                  <button type="button" disabled={submittingKrs || selectedCourseIds.length === 0} onClick={handleSubmitKrs} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition-colors disabled:opacity-50 whitespace-nowrap">
+                    <Send className="w-4 h-4" />
+                    {submittingKrs ? 'Memproses...' : 'Ajukan KRS'}
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                      <th className="py-3 px-4">Pilih</th>
+                      <th className="py-3 px-4">Kode</th>
+                      <th className="py-3 px-4">Mata Kuliah</th>
+                      <th className="py-3 px-4 text-right">SKS</th>
+                      <th className="py-3 px-4">Kelas</th>
+                      <th className="py-3 px-4">Jadwal & Ruang</th>
+                      <th className="py-3 px-4">Dosen Pengampu</th>
+                      <th className="py-3 px-4 text-right">Kuota</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {courses.filter((course) => course.semester === student.semesterAktif && course.prodi === student.prodi).map((course) => {
+                      const checked = selectedCourseIds.includes(course.id);
+                      const full = course.terisi >= course.kuota;
+                      return (
+                        <tr key={course.id} className={`hover:bg-slate-50 transition-colors ${checked ? 'bg-emerald-50/50' : ''}`}>
+                          <td className="py-3 px-4">
+                            <input type="checkbox" checked={checked} disabled={full && !checked} onChange={() => toggleCourse(course)} className="w-4 h-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-700" />
+                          </td>
+                          <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-700">{course.kode}</td>
+                          <td className="py-3 px-4 font-medium text-slate-900">{course.nama}<span className="block text-xs font-normal text-slate-500">{course.prodi} · Smt {course.semester}</span></td>
+                          <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold">{course.sks}</td>
+                          <td className="py-3 px-4 text-xs font-mono text-slate-700">{course.kelas}</td>
+                          <td className="py-3 px-4 text-xs text-slate-700"><span className="font-semibold">{course.hari}</span>, <span className="font-mono tabular-nums">{course.jamMulai}-{course.jamSelesai}</span><span className="block text-slate-500">{course.ruang}</span></td>
+                          <td className="py-3 px-4 text-xs text-slate-700">{renderLecturerName(course.dosenId)}</td>
+                          <td className="py-3 px-4 text-right font-mono tabular-nums text-xs"><span className={full ? 'text-red-600 font-semibold' : 'text-slate-700'}>{course.terisi}/{course.kuota}</span></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
