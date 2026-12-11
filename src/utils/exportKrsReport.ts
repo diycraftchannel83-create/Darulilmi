@@ -232,9 +232,9 @@ export async function exportMasterKrsReportPdf(report: {
         month: 'long',
         year: 'numeric',
       }),
-    196,
+    158,
     signatureY - 5.5,
-    { align: 'right' }
+    { align: 'center' }
   );
   doc.text('Mengetahui,', 52, signatureY, { align: 'center' });
   doc.text('Dosen Pembimbing Akademik', 52, signatureY + 4.5, { align: 'center' });
