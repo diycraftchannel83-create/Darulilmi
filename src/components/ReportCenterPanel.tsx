@@ -36,6 +36,44 @@ function describeDocxError(error:unknown):string{
  }
  return error instanceof Error?error.message:'Kesalahan tidak dikenal saat membaca template Word.';
 }
+function repairSplitDocxTags(zip:PizZip):void{
+ const targets=Object.keys(zip.files).filter(name=>/^word\\/(document|header\\d*|footer\\d*|footnotes|endnotes)\\.xml$/.test(name));
+ for(const name of targets){
+  const file=zip.file(name);if(!file)continue;
+  const xml=file.asText();
+  if(typeof DOMParser==='undefined'||typeof XMLSerializer==='undefined')continue;
+  const parsed=new DOMParser().parseFromString(xml,'application/xml');
+  if(parsed.getElementsByTagName('parsererror').length)continue;
+  const paragraphs=Array.from(parsed.getElementsByTagNameNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','p'));
+  for(const paragraph of paragraphs){
+   const nodes=Array.from(paragraph.getElementsByTagNameNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','t'));
+   let changed=true,passes=0;
+   while(changed&&passes++<100){
+    changed=false;
+    const values=nodes.map(node=>node.textContent||'');
+    const combined=values.join('');
+    const match=/\\{\\{[^{}]+\\}\\}/.exec(combined);
+    if(!match)break;
+    const start=match.index,end=start+match[0].length;
+    let offset=0,startIndex=-1,endIndex=-1,startLocal=0,endLocal=0;
+    for(let i=0;i<values.length;i++){
+     const next=offset+values[i].length;
+     if(startIndex<0&&start>=offset&&start<next){startIndex=i;startLocal=start-offset;}
+     if(endIndex<0&&end>offset&&end<=next){endIndex=i;endLocal=end-offset;}
+     offset=next;
+    }
+    if(startIndex<0||endIndex<0||startIndex===endIndex)break;
+    const prefix=values[startIndex].slice(0,startLocal);
+    const suffix=values[endIndex].slice(endLocal);
+    nodes[startIndex].textContent=prefix+match[0];
+    for(let i=startIndex+1;i<endIndex;i++)nodes[i].textContent='';
+    nodes[endIndex].textContent=suffix;
+    changed=true;
+   }
+  }
+  zip.file(name,new XMLSerializer().serializeToString(parsed));
+ }
+}
 async function renderDocx(r:Report,t:Template){
  try{
   const zip=new PizZip(bytes(t.fileBase64));
