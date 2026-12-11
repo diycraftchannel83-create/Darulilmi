@@ -50,7 +50,13 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
   const [judul, setJudul] = useState('');
   const [penulis, setPenulis] = useState('');
   const [kategori, setKategori] = useState<LibraryResource['kategori']>('Modul Kuliah');
-  const availableProdi = useMemo(() => prodiList.filter((item) => item.status === 'Aktif' && item.nama.trim()), [prodiList]);
+  const safeResources = Array.isArray(resources) ? resources : [];
+  const safeProdiList = Array.isArray(prodiList) ? prodiList : [];
+  const safeCourses = Array.isArray(courses) ? courses : [];
+  const availableProdi = useMemo(
+    () => safeProdiList.filter((item) => item && item.status === 'Aktif' && typeof item.nama === 'string' && item.nama.trim()),
+    [safeProdiList],
+  );
   const [prodi, setProdi] = useState('');
   const [mataKuliahTerkait, setMataKuliahTerkait] = useState<string[]>([]);
   useEffect(() => {
@@ -70,7 +76,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return resources.filter((r) => {
+    return safeResources.filter((r) => {
       if (selectedCategory !== 'Semua' && r.kategori !== selectedCategory) return false;
       if (!q) return true;
       return (
@@ -80,7 +86,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
         r.deskripsi.toLowerCase().includes(q)
       );
     });
-  }, [resources, search, selectedCategory]);
+  }, [safeResources, search, selectedCategory]);
 
   const handleDownload = async (item: LibraryResource) => {
     setDownloadingId(item.id);
@@ -466,7 +472,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Mata Kuliah Terkait</label>
                 <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 p-3 space-y-2">
-                  {courses.filter((course) => !prodi || course.prodi === prodi).length === 0 ? (
+                  {safeCourses.filter((course) => !prodi || course.prodi === prodi).length === 0 ? (
                     <p className="text-xs text-slate-500">Belum ada mata kuliah terdaftar untuk program studi ini.</p>
                   ) : courses.filter((course) => !prodi || course.prodi === prodi).map((course) => (
                     <label key={course.id} className="flex items-center gap-2 text-xs text-slate-700">
