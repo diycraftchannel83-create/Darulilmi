@@ -217,7 +217,10 @@ export const MasterProdiPanel: React.FC<MasterProdiPanelProps> = ({
               </tr>
             ) : (
               filtered.map((p) => {
-                const kaprodi = lecturers.find((l) => l.id === p.ketuaProdiId);
+                const normalizeProdiName = (value: string) => value.trim().toLowerCase().replace(/\s*\(mpi\)\s*$/i, '').replace(/\s+/g, ' ');
+                const kaprodiById = lecturers.find((l) => l.id === p.ketuaProdiId);
+                const kaprodiCandidates = lecturers.filter((l) => /ketua\s*prodi/i.test(l.jabatanFungsional || '') && normalizeProdiName(l.prodi || '') === normalizeProdiName(p.nama));
+                const kaprodi = kaprodiById || (kaprodiCandidates.length === 1 ? kaprodiCandidates[0] : undefined);
                 const mhsCount = students.filter((s) => s.prodi === p.nama).length;
                 return (
                   <tr key={p.id} className="hover:bg-slate-50">
@@ -364,9 +367,10 @@ export const MasterProdiPanel: React.FC<MasterProdiPanelProps> = ({
                   onChange={(e) => setKetuaProdiId(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 >
+                  <option value="">Pilih dosen Ketua Prodi</option>
                   {lecturers.map((l) => (
                     <option key={l.id} value={l.id}>
-                      {l.nama}, {l.gelar}
+                      {l.nama}{l.gelar ? `, ${l.gelar}` : ''} — {l.prodi || 'Prodi belum diisi'}
                     </option>
                   ))}
                 </select>
