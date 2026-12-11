@@ -32,7 +32,20 @@ function requireAvailableProdi(array $item, string $key): void {
   $name=$key==='prodiList'?($item['nama']??''):($item['prodi']??'');
   if(!isAvailableProdi($name)) out(['error'=>'Saat ini STIT Darul Ilmi hanya membuka Program Studi Manajemen Pendidikan Islam (MPI).'],400);
 }
-$method=$_SERVER['REQUEST_METHOD']??'GET'; $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)?:'/'; $path=preg_replace('#^.*/api(?=/|$)#','',$path); if($path==='')$path='/'; $d=state($pdo); $b=body();
+$method=$_SERVER['REQUEST_METHOD']??'GET'; $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)?:'/'; $path=preg_replace('#^.*/api(?=/|$)#','',$path); if($path==='')$path='/'; $d=state($pdo);
+ // Migrasi satu kali sesuai instruksi administrator: seluruh tagihan lama dikembalikan ke status belum dibayar.
+ // Penanda disimpan di payload agar reset tidak terulang pada request berikutnya.
+ if(empty($d['paymentsResetToUnpaid20261211'])) {
+   if(!isset($d['payments'])||!is_array($d['payments'])) $d['payments']=[];
+   foreach($d['payments'] as &$payment) if(is_array($payment)) {
+     $payment['status']='belum_bayar';
+     unset($payment['paidAt'],$payment['verifiedAt'],$payment['referensiBayar']);
+   }
+   unset($payment);
+   $d['paymentsResetToUnpaid20261211']=true;
+   saveState($pdo,$d);
+ }
+ $b=body();
 if($path==='/auth/status' && $method==='GET') { $admin=false;$sample=false;foreach($d['users'] as $u){if(($u['role']??'')==='admin'&&!empty($u['passwordHash']))$admin=true;elseif(!empty($u['passwordHash']))$sample=true;} out(['adminClaimed'=>!empty($d['adminClaimed'])||$admin,'envPasscodeConfigured'=>false,'sampleAccountsReady'=>$sample]); }
 if($path==='/auth/recover-admin' && $method==='POST') {
   // Pemulihan darurat satu kali untuk mengaktifkan kembali akun admin yang sudah ada.
