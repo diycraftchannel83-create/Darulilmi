@@ -510,7 +510,9 @@ if(isset($collections[$collectionPath])) {
    if($key==='students' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===($u['linkedProfileId']??'')));
    // Semua dosen boleh membaca direktori dosen agar nama Dosen PA mahasiswa
    // tetap terlihat di profil. Penulisan data dosen tetap khusus admin melalui roleForPath().
-   if($key==='krs') { if(($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??''))); elseif(($u['role']??'')==='dosen') $items=array_values(array_filter($items,fn($x)=>($x['dosenPaId']??'')===($u['linkedProfileId']??''))); }
+   if($key==='krs' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??'')));
+   // Semua dosen dapat melihat seluruh riwayat KRS, termasuk yang menunggu, disetujui, dan ditolak.
+   // Hak menyetujui/menolak tetap dibatasi hanya untuk Dosen PA pada endpoint /krs/{id}/validate.
    if($key==='grades' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??'')));
    if($key==='payments' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??'')));
    if($key==='users') $items=array_map('safeUser',$items);
