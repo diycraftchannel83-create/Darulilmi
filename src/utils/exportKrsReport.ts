@@ -109,10 +109,26 @@ export async function exportMasterKrsReportPdf(report: {
   const tableFontSize = rowCount > 18 ? 5.6 : rowCount > 14 ? 6.0 : compact ? 6.6 : 7.4;
   const cellPadding = rowCount > 18 ? 0.55 : rowCount > 14 ? 0.7 : 0.95;
 
+  // Judul dibuat sebagai blok tersendiri agar tidak bertabrakan dengan identitas mahasiswa.
+  const titleY = startY + 4;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
+  doc.setFontSize(13);
   doc.setTextColor(6, 78, 59);
-  doc.text('KARTU RENCANA STUDI (KRS)', 105, startY, { align: 'center' });
+  doc.text('KARTU RENCANA STUDI', 105, titleY, { align: 'center' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    `TAHUN AKADEMIK ${String(f.tahunAkademik || '-')}  |  SEMESTER ${String(f.semester || '-')}`,
+    105,
+    titleY + 5.2,
+    { align: 'center' }
+  );
+
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.25);
+  doc.line(34, titleY + 8.2, 176, titleY + 8.2);
   doc.setTextColor(15, 23, 42);
 
   const left = [
@@ -125,7 +141,7 @@ export async function exportMasterKrsReportPdf(report: {
     ],
   ];
   autoTable(doc, {
-    startY: startY + 3.5,
+    startY: titleY + 12,
     body: left,
     theme: 'plain',
     styles: {
@@ -145,7 +161,7 @@ export async function exportMasterKrsReportPdf(report: {
     startY + 22;
 
   autoTable(doc, {
-    startY: infoY + 2,
+    startY: infoY + 4,
     head: [['No.', 'Kode MK', 'Nama Mata Kuliah', 'Nama Dosen', 'Jadwal Kuliah', 'SKS']],
     body: report.rows.map((row, index) => [
       String(row.nomor ?? index + 1),
@@ -205,7 +221,9 @@ export async function exportMasterKrsReportPdf(report: {
   // Jaga blok tanda tangan (termasuk baris NIDN di +28 mm) tetap memiliki margin aman dari tepi bawah A4.
   const pageHeight = doc.internal.pageSize.getHeight();
   const maxSignatureTopY = pageHeight - 54; // ~243 mm -> NIDN berakhir di ~271 mm
-  const signatureY = Math.min(Math.max(finalY + 9, pageHeight - 60), maxSignatureTopY);
+  // Letakkan blok tanda tangan dekat dengan tabel, dengan jarak konsisten.
+  // Batas bawah tetap dijaga agar nama dan NIDN tidak keluar dari halaman.
+  const signatureY = Math.min(finalY + 13, maxSignatureTopY);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
