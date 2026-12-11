@@ -144,12 +144,28 @@ if($path==='/reports/generate' && $method==='POST') {
     }
     $first=$scoped[0]??[]; $stu=$studentScope[(string)($first['studentId']??'')]??[];
     $fields+=['nim'=>(string)($first['nim']??$stu['nim']??''),'namaMahasiswa'=>(string)($first['studentName']??$stu['nama']??''),'prodi'=>(string)($first['prodi']??$stu['prodi']??''),'semester'=>(string)($first['semester']??$stu['semesterAktif']??''),'totalSks'=>(int)($first['totalSks']??0),'statusKrs'=>(string)($first['status']??'Belum Mengisi')];
-    if($role==='mahasiswa'&&$first) {
+    if($first) {
       $courseRows=[];
-      foreach(($first['courseIds']??[]) as $courseId) foreach($courses as $course) if(($course['id']??'')===$courseId) $courseRows[]=['kode'=>(string)($course['kode']??''),'mataKuliah'=>(string)($course['nama']??''),'sks'=>(int)($course['sks']??0),'dosen'=>(string)($course['dosenNama']??''),'hari'=>(string)($course['hari']??''),'jam'=>(string)($course['jamMulai']??'').' - '.(string)($course['jamSelesai']??'')];
-      $headers=['Kode','Mata Kuliah','SKS','Dosen','Hari','Jam'];
+      $courseRefs=$first['courseIds']??[];
+      if(is_string($courseRefs)) { $decoded=json_decode($courseRefs,true); $courseRefs=is_array($decoded)?$decoded:preg_split('/[;,|]/',$courseRefs,-1,PREG_SPLIT_NO_EMPTY); }
+      if(!is_array($courseRefs)) $courseRefs=[];
+      foreach($courseRefs as $courseRef) {
+        $courseId=is_array($courseRef)?(string)($courseRef['id']??$courseRef['courseId']??$courseRef['kode']??''):(string)$courseRef;
+        foreach($courses as $course) if(in_array($courseId,[(string)($course['id']??''),(string)($course['kode']??''),(string)($course['nama']??'')],true)) {
+          $lecturerName=(string)($course['dosenNama']??'');
+          if($lecturerName==='') foreach($lecturers as $lec) if(($lec['id']??'')===($course['dosenId']??'')) { $lecturerName=(string)($lec['nama']??'-'); break; }
+          $courseRows[]=['nomor'=>count($courseRows)+1,'kode'=>(string)($course['kode']??''),'mataKuliah'=>(string)($course['nama']??''),'sks'=>(int)($course['sks']??0),'dosen'=>$lecturerName!==''?$lecturerName:'Belum ditetapkan','jadwal'=>trim((string)($course['hari']??'').' '.(string)($course['jamMulai']??'').' - '.(string)($course['jamSelesai']??''))?:'Belum dijadwalkan'];
+          break;
+        }
+      }
+      $headers=['No.','Kode MK','Mata Kuliah','Nama Dosen','Jadwal Kuliah','SKS'];
       $rows=$courseRows;
       $fields['totalSks']=$courseRows?array_sum(array_column($courseRows,'sks')):(int)($first['totalSks']??0);
+      $paId=(string)($first['dosenPaId']??$stu['dosenPaId']??''); $paName='Belum ditetapkan'; $paNidn='';
+      foreach($lecturers as $lec) if(($lec['id']??'')===$paId) { $paName=(string)($lec['nama']??'-'); $paNidn=(string)($lec['nidn']??''); break; }
+      $fields['namaDosenPa']=$paName; $fields['nidnDosenPa']=$paNidn;
+      $fields['namaKetuaProdi']='Hj. Dedeh Holipah';
+      $fields['prodi']='Manajemen Pendidikan Islam (MPI)';
     }
   } elseif($type==='khs'||$type==='transkrip') {
     $title=$type==='khs'?'Laporan Kartu Hasil Studi':'Laporan Transkrip Nilai';
