@@ -570,8 +570,8 @@ export async function exportMasterKrsReportPdf(report: {
     margin: { left: 14, right: 14 },
   });
   let finalY = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? infoY + 35;
-  if (finalY > 225) { doc.addPage(); finalY = 20; }
-  const signatureY = Math.max(finalY + 18, 190);
+  if (finalY > 145) { doc.addPage(); finalY = 20; }
+  const signatureY = finalY + 20;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.text('Tasikmalaya, ' + new Date(report.generatedAt || Date.now()).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), 148.5, signatureY - 8, { align: 'center' });
