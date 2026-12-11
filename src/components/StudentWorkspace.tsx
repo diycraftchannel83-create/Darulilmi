@@ -34,9 +34,11 @@ import { exportReceiptPdf, exportTranscriptPdf } from '../utils/exportReports';
 import { CascadingAddressInput } from './CascadingAddressInput';
 import { OnlineLibraryPanel } from './OnlineLibraryPanel';
 import { PhotoUploadField, processProfilePhotoFile } from './PhotoUploadField';
+import { ReportCenterPanel } from './ReportCenterPanel';
 
 export type StudentTab =
   | 'ringkasan'
+  | 'laporan'
   | 'krs'
   | 'jadwal'
   | 'transkrip'
@@ -340,6 +342,8 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
 
   return (
     <div className="space-y-6">
+      {activeTab === 'laporan' && <ReportCenterPanel role="mahasiswa" />}
+
       {activeTab === 'ringkasan' && (
         <>
           <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
