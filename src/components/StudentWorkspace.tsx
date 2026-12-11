@@ -42,6 +42,7 @@ export type StudentTab =
   | 'krs'
   | 'jadwal'
   | 'transkrip'
+  | 'ektm'
   | 'pembayaran'
   | 'perpustakaan'
   | 'profil';
@@ -369,6 +370,88 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
 
   return (
     <div className="space-y-6">
+      {activeTab === 'ektm' && (
+        <section className="space-y-5">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">Kartu Tanda Mahasiswa Elektronik</h1>
+            <p className="mt-1 text-sm text-slate-500">
+              e-KTM digital milik mahasiswa yang sedang login. Data ditampilkan sesuai profil akademik Anda.
+            </p>
+          </div>
+
+          <div className="max-w-3xl overflow-hidden rounded-2xl border border-emerald-800/20 bg-white shadow-lg">
+            <div className="relative overflow-hidden bg-gradient-to-br from-emerald-800 via-emerald-700 to-green-600 px-6 py-5 text-white">
+              <div className="absolute -right-10 -top-16 h-48 w-48 rounded-full border-[18px] border-white/10" />
+              <div className="absolute -right-2 -bottom-24 h-48 w-48 rounded-full border-[14px] border-white/10" />
+              <div className="relative flex items-center gap-4">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/30 bg-white/15 text-xl font-black tracking-tight">DI</div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-100">Kartu Tanda Mahasiswa</p>
+                  <h2 className="mt-1 text-lg font-extrabold leading-tight">STIT DARUL ILMI</h2>
+                  <p className="text-xs text-emerald-100">TASIKMALAYA · JAWA BARAT</p>
+                </div>
+                <div className="ml-auto hidden rounded-full border border-white/40 px-3 py-1 text-[10px] font-bold tracking-wider sm:block">e-KTM</div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-[104px_minmax(0,1fr)] gap-5 p-5 sm:grid-cols-[132px_minmax(0,1fr)] sm:gap-7 sm:p-7">
+              <div className="flex flex-col items-center gap-2">
+                <div className="h-32 w-24 overflow-hidden rounded-lg border-2 border-emerald-700/20 bg-emerald-50 sm:h-40 sm:w-32">
+                  {student.photoUrl ? (
+                    <img src={student.photoUrl} alt={student.nama} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-3xl font-bold text-emerald-700">
+                      {(student.nama || 'M').trim().charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                </div>
+                <span className={`rounded-full px-3 py-1 text-[10px] font-bold ${student.statusAkademik === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                  {student.statusAkademik || 'Status tidak tersedia'}
+                </span>
+              </div>
+
+              <div className="min-w-0 space-y-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Nama Mahasiswa</p>
+                  <p className="mt-0.5 break-words text-base font-extrabold uppercase text-slate-900 sm:text-lg">{student.nama}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Nomor Induk Mahasiswa</p>
+                    <p className="mt-0.5 font-mono text-sm font-bold text-emerald-800">{student.nim}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Jenis Kelamin</p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-800">{student.jenisKelamin || '-'}</p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Program Studi</p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-800">{student.prodi}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Angkatan</p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-800">{student.angkatan || student.tahunMasuk || '-'}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Semester Aktif</p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-800">{student.semesterAktif || '-'}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1 border-t border-emerald-100 bg-emerald-50/80 px-5 py-3 text-[10px] text-emerald-900 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+              <span>Jl. Cirahayu Sindangraja Jamanis, Tasikmalaya, Jawa Barat 46175</span>
+              <span className="font-semibold tracking-wider">STIT DARUL ILMI</span>
+            </div>
+          </div>
+
+          <p className="max-w-3xl text-xs leading-relaxed text-slate-500">
+            e-KTM ini merupakan tampilan identitas digital dari data SIAKAD. Pastikan foto dan biodata pada menu Profil sudah benar. Kartu ini belum menggunakan QR verifikasi resmi.
+          </p>
+        </section>
+      )}
+
       {activeTab === 'laporan' && <ReportCenterPanel role="mahasiswa" />}
 
       {activeTab === 'ringkasan' && (
