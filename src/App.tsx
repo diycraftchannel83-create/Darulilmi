@@ -159,14 +159,15 @@ export default function App() {
     }
 
     if (currentUser.role === 'admin') {
+      // Kegagalan endpoint rekapitulasi tidak boleh menggagalkan seluruh dashboard admin.
       const [artRes, usrRes, repRes] = await Promise.all([
         apiFetch<{ articles: FrontpageArticle[] }>('/api/articles'),
         apiFetch<{ users: AuthUser[] }>('/api/users'),
-        apiFetch<AcademicSummaryReport>('/api/reports/academic'),
+        apiFetch<AcademicSummaryReport>('/api/reports/academic').catch(() => null),
       ]);
       setArticles(Array.isArray(artRes?.articles) ? artRes.articles : []);
       setUsers(Array.isArray(usrRes?.users) ? usrRes.users : []);
-      setReport(repRes);
+      setReport(repRes && typeof repRes === 'object' ? repRes : null);
     }
   }, []);
 
