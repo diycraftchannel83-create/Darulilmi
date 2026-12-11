@@ -205,7 +205,7 @@ export async function exportMasterKrsReportPdf(report: {
       0: { cellWidth: 8, halign: 'center' },
       1: { cellWidth: 18 },
       2: { cellWidth: 58 },
-      3: { cellWidth: 52, overflow: 'ellipsize', cellWidth: 52 },
+      3: { cellWidth: 52, overflow: 'ellipsize' },
       4: { cellWidth: 34 },
       5: { cellWidth: 12, halign: 'center' },
     },
