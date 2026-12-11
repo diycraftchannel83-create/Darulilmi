@@ -1,0 +1,184 @@
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import campusLogoUrl from '../assets/images/logo.png';
+
+const CAMPUS_LOGO_URL = campusLogoUrl;
+let cachedLogoDataUrl: string | null = null;
+
+async function getCampusLogoDataUrl(): Promise<string | null> {
+  if (cachedLogoDataUrl) return cachedLogoDataUrl;
+  try {
+    const res = await fetch(CAMPUS_LOGO_URL);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const dataUrl = await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () =>
+        resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+    if (dataUrl) cachedLogoDataUrl = dataUrl;
+    return dataUrl;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Menggambar Kop Surat Resmi STIT Darul Ilmi Tasikmalaya disertai Logo Kampus
+ * Mengembalikan koordinat Y awal konten di bawah garis Kop Surat.
+ */
+async function drawCampusKopSurat(doc: jsPDF): Promise<number> {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 14;
+  const logoSize = pageWidth > 220 ? 22 : pageWidth < 160 ? 15 : 20;
+  const logoX = marginX;
+  const logoY = 10;
+
+  const logoDataUrl = await getCampusLogoDataUrl();
+  if (logoDataUrl) {
+    try {
+      doc.addImage(logoDataUrl, 'PNG', logoX, logoY, logoSize, logoSize);
+    } catch {
+      // Abaikan jika gagal decode image di jsPDF
+    }
+  }
+
+  const textCenterX = (pageWidth + logoX + logoSize) / 2;
+  const isSmallPage = pageWidth < 170;
+
+  doc.setTextColor(6, 78, 59); // #064E3B hijau tua kampus
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(isSmallPage ? 8.5 : 11);
+  doc.text('SEKOLAH TINGGI ILMU TARBIYAH', textCenterX, isSmallPage ? 13.5 : 14.5, {
+    align: 'center',
+  });
+
+  doc.setTextColor(4, 120, 87); // #047857 hijau utama
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(isSmallPage ? 11 : 14.5);
+  doc.text('STIT  DARUL ILMI TASIKMALAYA', textCenterX, isSmallPage ? 18.5 : 20.5, {
+    align: 'center',
+  });
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(isSmallPage ? 7 : 9);
+  doc.text(
+    'SK Menteri Agama Republik Indonesia No. 536 Tahun 2026',
+    textCenterX,
+    isSmallPage ? 23 : 25.8,
+    { align: 'center' }
+  );
+  doc.setFontSize(isSmallPage ? 6.5 : 8.5);
+  doc.text(
+    'Alamat: Jl. Cirahayu Sindangraja Jamanis Tasikmalaya Jawa Barat 46175',
+    textCenterX,
+    isSmallPage ? 26.8 : 30.2,
+    { align: 'center' }
+  );
+
+  const lineY = isSmallPage ? 30 : 34;
+  // Garis Kop Surat Ganda (Hijau Kampus + Emas Halus)
+  doc.setDrawColor(4, 120, 87);
+  doc.setLineWidth(0.9);
+  doc.line(marginX, lineY, pageWidth - marginX, lineY);
+
+  doc.setDrawColor(234, 179, 8);
+  doc.setLineWidth(0.35);
+  doc.line(marginX, lineY + 1.2, pageWidth - marginX, lineY + 1.2);
+
+  doc.setTextColor(15, 23, 42);
+  return lineY + 7;
+}
+
+
+export async function exportMasterKrsReportPdf(report: {
+  title: string;
+  generatedAt: string;
+  fields: Record<string, string | number>;
+  headers: string[];
+  rows: Record<string, string | number>[];
+}): Promise<void> {
+  // Layout KRS dikunci pada satu halaman A4 portrait.
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const startY = await drawCampusKopSurat(doc);
+  const f = report.fields;
+  const rowCount = report.rows.length;
+  const compact = rowCount > 10;
+  const tableFontSize = rowCount > 18 ? 5.8 : rowCount > 14 ? 6.2 : compact ? 6.8 : 7.5;
+  const cellPadding = rowCount > 18 ? 0.65 : rowCount > 14 ? 0.8 : 1.05;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(6, 78, 59);
+  doc.text('KARTU RENCANA STUDI (KRS)', 105, startY, { align: 'center' });
+  doc.setTextColor(15, 23, 42);
+
+  const left = [
+    ['Nama Mahasiswa', String(f.namaMahasiswa || '-')],
+    ['NIM', String(f.nim || '-')],
+    ['Program Studi', String(f.prodi || 'Manajemen Pendidikan Islam (MPI)')],
+    ['Tahun Akademik / Semester', String(f.tahunAkademik || '-') + ' / ' + String(f.semester || '-')],
+  ];
+  autoTable(doc, {
+    startY: startY + 4,
+    body: left,
+    theme: 'plain',
+    styles: { fontSize: compact ? 7.2 : 8, cellPadding: compact ? 0.65 : 0.9, minCellHeight: 3.5 },
+    columnStyles: { 0: { cellWidth: 39, fontStyle: 'bold' }, 1: { cellWidth: 115 } },
+    margin: { left: 14, right: 14 },
+  });
+  const infoY = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? startY + 24;
+  autoTable(doc, {
+    startY: infoY + 2,
+    head: [['No.', 'Kode MK', 'Nama Mata Kuliah', 'Nama Dosen', 'Jadwal Kuliah', 'SKS']],
+    body: report.rows.map((row, index) => [
+      String(row.nomor ?? index + 1),
+      String(row.kode ?? '-'),
+      String(row.mataKuliah ?? '-'),
+      String(row.dosen ?? 'Belum ditetapkan'),
+      String(row.jadwal ?? 'Belum dijadwalkan'),
+      String(row.sks ?? 0),
+    ]),
+    foot: [['', '', '', '', 'TOTAL SKS DIAMBIL', String(f.totalSks ?? 0)]],
+    showFoot: 'lastPage',
+    theme: 'grid',
+    pageBreak: 'avoid',
+    rowPageBreak: 'avoid',
+    styles: { fontSize: tableFontSize, cellPadding, overflow: 'linebreak', valign: 'middle', minCellHeight: 4 },
+    headStyles: { fillColor: [4, 120, 87], textColor: 255, fontStyle: 'bold', halign: 'center', fontSize: tableFontSize },
+    footStyles: { fillColor: [236, 253, 245], textColor: [6, 78, 59], fontStyle: 'bold', fontSize: tableFontSize },
+    columnStyles: {
+      0: { cellWidth: 8, halign: 'center' },
+      1: { cellWidth: 16 },
+      2: { cellWidth: 42 },
+      3: { cellWidth: 34 },
+      4: { cellWidth: 62 },
+      5: { cellWidth: 12, halign: 'center' },
+    },
+    margin: { left: 14, right: 14, bottom: 53 },
+  });
+
+  const finalY = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? infoY + 30;
+  // Jangan membuat halaman tanda tangan baru; seluruh blok tanda tangan berada di halaman yang sama.
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const signatureY = Math.min(Math.max(finalY + 8, pageHeight - 47), pageHeight - 42);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.text('Tasikmalaya, ' + new Date(report.generatedAt || Date.now()).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), 105, signatureY - 6, { align: 'center' });
+  doc.text('Mengetahui,', 52, signatureY, { align: 'center' });
+  doc.text('Dosen Pembimbing Akademik', 52, signatureY + 5, { align: 'center' });
+  doc.text('Ketua Program Studi MPI', 158, signatureY + 5, { align: 'center' });
+  doc.setFont('helvetica', 'bold');
+  doc.text(String(f.namaDosenPa || '........................'), 52, signatureY + 25, { align: 'center' });
+  doc.text(String(f.namaKetuaProdi || 'Hj. Dedeh Holipah'), 158, signatureY + 25, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.text(f.nidnDosenPa ? 'NIDN. ' + String(f.nidnDosenPa) : 'NIDN. ........................', 52, signatureY + 30, { align: 'center' });
+  doc.text('NIDN. ........................', 158, signatureY + 30, { align: 'center' });
+
+  // Pengaman akhir: dokumen master KRS tidak boleh menghasilkan lebih dari satu halaman.
+  while (doc.getNumberOfPages() > 1) doc.deletePage(doc.getNumberOfPages());
+  doc.save('KRS_' + String(f.nim || 'Mahasiswa') + '_Semester_' + String(f.semester || '') + '.pdf');
+}
