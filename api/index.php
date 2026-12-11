@@ -508,7 +508,8 @@ if(isset($collections[$collectionPath])) {
  if($method==='GET') {
    if($key==='prodiList') $items=array_values(array_filter($items,fn($x)=>isAvailableProdi($x['nama']??'')));
    if($key==='students' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===($u['linkedProfileId']??'')));
-   if($key==='lecturers' && ($u['role']??'')==='dosen') $items=array_values(array_filter($items,fn($x)=>($x['id']??'')===($u['linkedProfileId']??'')));
+   // Semua dosen boleh membaca direktori dosen agar nama Dosen PA mahasiswa
+   // tetap terlihat di profil. Penulisan data dosen tetap khusus admin melalui roleForPath().
    if($key==='krs') { if(($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??''))); elseif(($u['role']??'')==='dosen') $items=array_values(array_filter($items,fn($x)=>($x['dosenPaId']??'')===($u['linkedProfileId']??''))); }
    if($key==='grades' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??'')));
    if($key==='payments' && ($u['role']??'')==='mahasiswa') $items=array_values(array_filter($items,fn($x)=>($x['studentId']??'')===($u['linkedProfileId']??'')));
