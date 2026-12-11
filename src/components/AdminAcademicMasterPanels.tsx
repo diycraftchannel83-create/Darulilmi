@@ -2297,9 +2297,9 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
                         onClick={() => void exportKrsUsingActiveTemplate(k.id)
                           .catch((error) => onFeedback(error instanceof Error ? `Gagal mencetak KRS dengan template aktif: ${error.message}` : 'Gagal mencetak KRS dengan template aktif.'))}
                         className="text-xs font-semibold text-emerald-700 hover:underline"
-                        title="Unduh KRS PDF A4"
+                        title="Unduh KRS menggunakan template aktif"
                       >
-                        Cetak PDF
+                        Cetak KRS
                       </button>
                       <button
                         type="button"
