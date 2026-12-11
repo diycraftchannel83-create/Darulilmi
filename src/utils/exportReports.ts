@@ -4,6 +4,10 @@ import writeXlsxFile, { type Row } from 'write-excel-file/browser';
 import type {
   AcademicSummaryReport,
   GradeRecord,
+  KrsRecord,
+  Lecturer,
+  StudyProgram,
+  Course,
   PmbApplication,
   Student,
   TuitionPayment,
@@ -388,6 +392,90 @@ export async function exportTranscriptPdf(
   doc.text('Bagian Akademik STIT Darul Ilmi Tasikmalaya', 135, finalY + 19);
 
   doc.save(`Transkrip_${student.nim}_${student.nama.replace(/\s+/g, '_')}.pdf`);
+}
+
+export async function exportKrsPdf(
+  krs: KrsRecord,
+  student: Student | undefined,
+  courses: Course[],
+  lecturers: Lecturer[],
+  prodiList: StudyProgram[]
+): Promise<void> {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const startY = await drawCampusKopSurat(doc);
+  const safeStudent = student;
+  const selectedCourses = (Array.isArray(krs.courseIds) ? krs.courseIds : [])
+    .map((id) => courses.find((course) => course.id === id))
+    .filter((course): course is Course => Boolean(course));
+  const totalSks = selectedCourses.reduce((sum, course) => sum + (Number(course.sks) || 0), 0);
+  const dosenPa = lecturers.find((lecturer) => lecturer.id === (safeStudent?.dosenPaId || krs.dosenPaId));
+  const prodi = prodiList.find((item) =>
+    item.nama === (krs.prodi || safeStudent?.prodi)
+  );
+  const ketuaProdi = prodi?.ketuaProdiId
+    ? lecturers.find((lecturer) => lecturer.id === prodi.ketuaProdiId)
+    : undefined;
+  const lecturerName = (lecturer?: Lecturer) =>
+    lecturer ? [lecturer.nama, lecturer.gelar].filter(Boolean).join(', ') : 'Belum ditetapkan';
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text('KARTU RENCANA STUDI (KRS)', 105, startY, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.text(`Tahun Akademik: ${krs.tahunAkademik || '-'}  |  Semester: ${krs.semester ?? '-'}`, 14, startY + 8);
+  doc.text(`Nama Mahasiswa: ${safeStudent?.nama || krs.studentName || '-'}`, 14, startY + 14);
+  doc.text(`NIM: ${safeStudent?.nim || krs.nim || '-'}`, 14, startY + 19);
+  doc.text(`Program Studi: ${krs.prodi || safeStudent?.prodi || '-'}`, 14, startY + 24);
+  doc.text(`Jumlah Mata Kuliah: ${selectedCourses.length}`, 14, startY + 31);
+  doc.text(`Total SKS Diambil: ${totalSks} SKS`, 105, startY + 31);
+  const statusLabel = krs.status === 'disetujui'
+    ? 'DISETUJUI'
+    : krs.status === 'menunggu_pa'
+      ? 'MENUNGGU VALIDASI PA'
+      : krs.status === 'ditolak'
+        ? 'DITOLAK'
+        : 'DRAFT';
+  doc.setFont('helvetica', 'bold');
+  doc.text(`STATUS PENGAJUAN KRS: ${statusLabel}`, 14, startY + 38);
+  doc.setFont('helvetica', 'normal');
+
+  autoTable(doc, {
+    startY: startY + 43,
+    head: [['No.', 'Kode MK', 'Mata Kuliah', 'SKS', 'Semester', 'Hari / Waktu']],
+    body: selectedCourses.map((course, index) => [
+      String(index + 1),
+      course.kode || '-',
+      course.nama || '-',
+      String(Number(course.sks) || 0),
+      String(course.semester ?? krs.semester ?? '-'),
+      [course.hari, course.jamMulai && course.jamSelesai ? `${course.jamMulai}-${course.jamSelesai}` : ''].filter(Boolean).join(' / ') || '-',
+    ]),
+    theme: 'grid',
+    headStyles: { fillColor: [4, 120, 87], textColor: 255, fontSize: 8.5 },
+    bodyStyles: { fontSize: 8.5 },
+    foot: [['', '', 'TOTAL SKS', String(totalSks), '', '']],
+    footStyles: { fontStyle: 'bold', fillColor: [236, 253, 245], textColor: [6, 78, 59] },
+    didParseCell: (data) => {
+      if (data.section === 'body' && data.row.index === -1) data.cell.styles.fontStyle = 'bold';
+    },
+  });
+
+  const finalY = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? startY + 95;
+  const signatureY = Math.min(finalY + 22, 245);
+  doc.setFontSize(8.5);
+  doc.text(`Tasikmalaya, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`, 105, finalY + 12, { align: 'center' });
+  doc.text('Mengetahui,', 14, signatureY);
+  doc.text('Dosen Pembimbing Akademik / Dosen Wali', 14, signatureY + 5);
+  doc.text('Ketua Program Studi', 125, signatureY + 5);
+  doc.setFont('helvetica', 'bold');
+  doc.text(lecturerName(dosenPa), 14, signatureY + 27);
+  doc.text(lecturerName(ketuaProdi), 125, signatureY + 27);
+  doc.setFont('helvetica', 'normal');
+  doc.text(dosenPa?.nidn ? `NIDN. ${dosenPa.nidn}` : 'NIDN. -', 14, signatureY + 32);
+  doc.text(ketuaProdi?.nidn ? `NIDN. ${ketuaProdi.nidn}` : 'NIDN. -', 125, signatureY + 32);
+
+  doc.save(`KRS_${safeStudent?.nim || krs.nim || 'Mahasiswa'}_Smt${krs.semester || ''}.pdf`);
 }
 
 export async function exportReceiptPdf(payment: TuitionPayment): Promise<void> {
