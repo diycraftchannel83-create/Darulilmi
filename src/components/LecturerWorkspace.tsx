@@ -153,7 +153,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
     const course = courses.find((c) => c.id === selectedCourseId);
     if (!course) return [];
     const krsStudentIds = new Set(
-      krsList.filter((k) => k.courseIds.includes(course.id)).map((k) => k.studentId)
+      krsList.filter((k) => Array.isArray(k.courseIds) && k.courseIds.includes(course.id)).map((k) => k.studentId)
     );
     const gradedStudentIds = new Set(
       grades.filter((g) => g.courseId === course.id).map((g) => g.studentId)
@@ -436,16 +436,16 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
             </div>
           )}
 
-          {krsList.length === 0 ? (
+          {pendingKrs.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
               <ClipboardCheck className="w-8 h-8 text-slate-400 mx-auto" />
               <p className="mt-2 text-sm text-slate-600">
-                Belum ada pengajuan KRS mahasiswa bimbingan.
+                Belum ada pengajuan KRS yang menunggu persetujuan Anda.
               </p>
             </div>
           ) : (
             <div className="space-y-4">
-              {krsList.map((krs) => (
+              {pendingKrs.map((krs) => (
                 <div
                   key={krs.id}
                   className="bg-white border border-slate-200 rounded-xl p-5 space-y-4"
@@ -505,7 +505,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                    {krs.validationChecks.map((chk) => (
+                    {(Array.isArray(krs.validationChecks) ? krs.validationChecks : []).map((chk) => (
                       <div
                         key={chk.code}
                         className={`p-2.5 rounded-lg border text-xs ${
