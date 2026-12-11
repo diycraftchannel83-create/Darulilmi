@@ -98,7 +98,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
   );
 
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>(
-    () => currentKrs?.courseIds || []
+    () => (Array.isArray(currentKrs?.courseIds) ? currentKrs.courseIds : [])
   );
   const [enableAutoApprove, setEnableAutoApprove] = useState(true);
   const [krsFeedback, setKrsFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
@@ -142,7 +142,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
 
   React.useEffect(() => {
     if (currentKrs) {
-      setSelectedCourseIds(currentKrs.courseIds);
+      setSelectedCourseIds(Array.isArray(currentKrs.courseIds) ? currentKrs.courseIds : []);
     }
   }, [currentKrs?.id]);
 
@@ -186,7 +186,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
   const unpaidCount = payments.filter((p) => p.status !== 'lunas').length;
 
   const enrolledCourses = currentKrs
-    ? courses.filter((c) => currentKrs.courseIds.includes(c.id))
+    ? courses.filter((c) => Array.isArray(currentKrs.courseIds) && currentKrs.courseIds.includes(c.id))
     : [];
 
   const renderLecturerName = (dosenId: string) => {
@@ -626,7 +626,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
 
             {currentKrs && (
               <div className="mt-4 pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {currentKrs.validationChecks.map((chk) => (
+                {(Array.isArray(currentKrs.validationChecks) ? currentKrs.validationChecks : []).map((chk) => (
                   <div
                     key={chk.code}
                     className={`p-3 rounded-lg border text-xs ${
