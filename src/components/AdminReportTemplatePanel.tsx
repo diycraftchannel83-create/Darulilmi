@@ -79,9 +79,8 @@ async function buildWordTemplate(reportType:string):Promise<Blob>{
     }
   } catch { /* Template tetap dapat dibuat bila logo tidak tersedia. */ }
   const head=columns.map(col=>'<w:tc><w:tcPr><w:shd w:fill="047857"/><w:tcW w:w="2200" w:type="dxa"/></w:tcPr><w:p>'+wordRun(col.label,true,18,'FFFFFF')+'</w:p></w:tc>').join('');
-  const cells=columns.map((col,index)=>'<w:tc><w:tcPr><w:tcW w:w="2200" w:type="dxa"/></w:tcPr><w:p>'+wordRun((index===0?'{{#rows}}':'')+'{{'+col.tag+'}}',false,18)+'</w:p></w:tc>').join('');
-  const lastClose='<w:tc><w:tcPr><w:tcW w:w="300" w:type="dxa"/></w:tcPr><w:p>'+wordRun('{{/rows}}',false,1,'FFFFFF')+'</w:p></w:tc>';
-  const table='<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="6" w:color="047857"/><w:left w:val="single" w:sz="4" w:color="CBD5E1"/><w:bottom w:val="single" w:sz="6" w:color="047857"/><w:right w:val="single" w:sz="4" w:color="CBD5E1"/><w:insideH w:val="single" w:sz="4" w:color="CBD5E1"/><w:insideV w:val="single" w:sz="4" w:color="CBD5E1"/></w:tblBorders></w:tblPr><w:tr>'+head+'</w:tr><w:tr>'+cells+lastClose+'</w:tr></w:tbl>';
+  const cells=columns.map((col,index)=>'<w:tc><w:tcPr><w:tcW w:w="2200" w:type="dxa"/></w:tcPr><w:p>'+wordRun((index===0?'{{#rows}}':'')+'{{'+col.tag+'}}'+(index===columns.length-1?'{{/rows}}':''),false,18)+'</w:p></w:tc>').join('');
+  const table='<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="6" w:color="047857"/><w:left w:val="single" w:sz="4" w:color="CBD5E1"/><w:bottom w:val="single" w:sz="6" w:color="047857"/><w:right w:val="single" w:sz="4" w:color="CBD5E1"/><w:insideH w:val="single" w:sz="4" w:color="CBD5E1"/><w:insideV w:val="single" w:sz="4" w:color="CBD5E1"/></w:tblBorders></w:tblPr><w:tr>'+head+'</w:tr><w:tr>'+cells+'</w:tr></w:tbl>';
   const content=logo+
     wordParagraph('YAYASAN ATTAQWA CIRAHAYU','center',true,20,'064E3B')+
     wordParagraph('SEKOLAH TINGGI ILMU TARBIYAH','center',true,22,'064E3B')+
