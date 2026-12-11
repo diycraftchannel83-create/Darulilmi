@@ -25,7 +25,7 @@ import type {
   StudyProgram,
 } from '../types/siakad';
 import { calculateGradeMetrics } from '../utils/academicLogic';
-import campusLogoUrl from '../assets/images/logo.png';
+import { exportKrsPdf } from '../utils/exportReports';
 import { apiFetch } from '../utils/apiClient';
 import { CascadingAddressInput } from './CascadingAddressInput';
 import { OnlineLibraryPanel } from './OnlineLibraryPanel';
@@ -46,6 +46,7 @@ interface LecturerWorkspaceProps {
   onSelectTab: (tab: LecturerTab) => void;
   userName: string;
   lecturer: Lecturer | null;
+  lecturers: Lecturer[];
   courses: Course[];
   prodiList: StudyProgram[];
   students: Student[];
@@ -85,6 +86,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
   onSelectTab,
   userName,
   lecturer,
+  lecturers,
   courses,
   prodiList,
   students,
@@ -192,49 +194,9 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
 
   const handlePrintKrs = (krs: KrsRecord) => {
     const student = students.find((item) => item.id === krs.studentId);
-    const escapeHtml = (value: unknown) => String(value ?? '-').replace(/[&<>"']/g, (char) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    }[char] || char));
-    const courseRows = (Array.isArray(krs.courseIds) ? krs.courseIds : []).map((courseId, index) => {
-      const course = courses.find((item) => item.id === courseId);
-      return `<tr><td>${index + 1}</td><td>${escapeHtml(course?.kode || '-')}</td><td>${escapeHtml(course?.nama || 'Mata kuliah tidak ditemukan')}</td><td class="center">${escapeHtml(course?.sks ?? '-')}</td><td>${escapeHtml(course ? course.hari + ', ' + course.jamMulai + '–' + course.jamSelesai : '-')}</td><td>${escapeHtml(course?.ruang || '-')}</td></tr>`;
-    }).join('');
-    const statusLabel = krs.status === 'disetujui' ? 'Disetujui' : krs.status === 'ditolak' ? 'Ditolak' : krs.status === 'menunggu_pa' ? 'Menunggu Persetujuan Dosen PA' : 'Draft';
-    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Kartu Rencana Studi - ${escapeHtml(krs.nim)}</title><style>
-      @page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;font-size:10pt;margin:0}
-      .kop{position:relative;min-height:34mm;padding:0 0 8mm 27mm;margin:0 0 7mm;border-bottom:0.9mm solid #047857}
-      .kop:after{content:"";position:absolute;left:0;right:0;bottom:-1.5mm;border-bottom:0.35mm solid #eab308}
-      .logo{position:absolute;left:0;top:0;width:22mm;height:22mm;object-fit:contain}
-      .koptext{text-align:center;width:100%;color:#0f172a}.koptext h1{font-size:11pt;line-height:1.2;color:#064e3b;margin:1mm 0 1.5mm;font-weight:700;text-transform:uppercase}
-      .koptext h2{font-size:14.5pt;line-height:1.2;color:#047857;margin:0 0 1.5mm;font-weight:700}
-      .koptext p{font-size:8.5pt;line-height:1.2;margin:1mm 0;color:#0f172a}
-      h3{font-size:11pt;text-align:center;margin:16px 0 10px;text-decoration:underline}.section{font-weight:bold;background:#f0f0f0;padding:6px;margin:12px 0 6px}
-      table{width:100%;border-collapse:collapse}td,th{border:1px solid #555;padding:6px 5px;vertical-align:top}th{background:#eee;text-align:center}.info td{border:0;padding:3px 4px}.info td:first-child{width:155px}.center{text-align:center}
-      .signatures{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:42px;text-align:center;page-break-inside:avoid}.sign{min-height:112px}.sign .space{height:68px}.note{font-size:8pt;margin-top:12px}
-      </style></head><body>
-      <header class="kop"><img class="logo" src="${campusLogoUrl}" onerror="this.style.display='none'"><div class="koptext"><h1>SEKOLAH TINGGI ILMU TARBIYAH</h1><h2>STIT DARUL ILMI TASIKMALAYA</h2><p>SK Menteri Agama Republik Indonesia No. 536 Tahun 2026</p><p>Alamat: Jl. Cirahayu Sindangraja Jamanis Tasikmalaya Jawa Barat 46175</p></div></header>
-      <h3>KARTU RENCANA STUDI MAHASISWA</h3>
-      <div class="section">IDENTITAS DAN STATUS MAHASISWA</div><table class="info">
-      <tr><td>Nama Mahasiswa</td><td>: <b>${escapeHtml(student?.nama || krs.studentName)}</b></td><td>NIM</td><td>: ${escapeHtml(student?.nim || krs.nim)}</td></tr>
-      <tr><td>Program Studi</td><td>: ${escapeHtml(student?.prodi || krs.prodi)}</td><td>Status Akademik</td><td>: ${escapeHtml(student?.statusAkademik || '-')}</td></tr>
-      <tr><td>Angkatan / Tahun Masuk</td><td>: ${escapeHtml(student?.angkatan || student?.tahunMasuk || '-')}</td><td>Semester Aktif</td><td>: ${escapeHtml(student?.semesterAktif || krs.semester)}</td></tr>
-      <tr><td>Tahun Akademik</td><td>: ${escapeHtml(krs.tahunAkademik)}</td><td>Status Pengajuan KRS</td><td>: ${escapeHtml(statusLabel)}</td></tr>
-      <tr><td>IPS Sebelumnya</td><td>: ${Number(krs.ipsSebelumnya || 0).toFixed(2)}</td><td>IPK Kumulatif</td><td>: ${student && Number.isFinite(Number(student.ipkKumulatif)) ? Number(student.ipkKumulatif).toFixed(2) : '-'}</td></tr>
-      <tr><td>Total SKS Lulus</td><td>: ${escapeHtml(student?.totalSksLulus ?? '-')}</td><td>Tanggal Pengajuan</td><td>: ${escapeHtml(krs.submittedAt ? new Date(krs.submittedAt).toLocaleDateString('id-ID') : '-')}</td></tr>
-      </table>
-      <div class="section">DAFTAR MATA KULIAH YANG DIAJUKAN</div>
-      <table><thead><tr><th style="width:28px">No.</th><th style="width:75px">Kode</th><th>Mata Kuliah</th><th style="width:42px">SKS</th><th>Jadwal</th><th style="width:65px">Ruang</th></tr></thead><tbody>${courseRows || '<tr><td colspan="6" class="center">Tidak ada mata kuliah.</td></tr>'}</tbody><tfoot><tr><th colspan="3">TOTAL SKS DIAJUKAN</th><th class="center">${escapeHtml(krs.totalSks)}</th><th colspan="2"></th></tr></tfoot></table>
-      <p class="note">Batas pengambilan: ${escapeHtml(krs.maxSksAllowed)} SKS. Dokumen ini merupakan cetakan data pengajuan KRS dari Sistem Informasi Akademik STIT Darul Ilmi Tasikmalaya.</p>
-      <div class="signatures"><div class="sign">Mengetahui,<br><b>Dosen Pembimbing Akademik / Dosen Wali</b><div class="space"></div><b><u>${escapeHtml(lecturer ? lecturer.nama + (lecturer.gelar ? ', ' + lecturer.gelar : '') : userName)}</u></b><br>NIDN. ${escapeHtml(lecturer?.nidn || '-')}</div><div class="sign">Tasikmalaya, ${new Date().toLocaleDateString('id-ID')}<br><b>Ketua Program Studi MPI</b><div class="space"></div><b><u>................................................</u></b><br>NIDN. ................................</div></div>
-      <script>window.onload=()=>{window.print();};</script></body></html>`;
-    const printWindow = window.open('', '_blank', 'width=900,height=700');
-    if (!printWindow) {
-      window.alert('Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini, lalu coba kembali.');
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
+    void exportKrsPdf(krs, student, courses, lecturers, prodiList).catch((error) => {
+      window.alert(error instanceof Error ? `Gagal membuat PDF KRS: ${error.message}` : 'Gagal membuat PDF KRS.');
+    });
   };
 
   const handleBatchAutoValidate = async () => {
