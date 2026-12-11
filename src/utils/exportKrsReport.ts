@@ -104,10 +104,8 @@ export async function exportMasterKrsReportPdf(report: {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const startY = await drawCampusKopSurat(doc);
   const f = report.fields;
-  const rowCount = report.rows.length;
-  const compact = rowCount > 10;
-  const tableFontSize = rowCount > 18 ? 5.6 : rowCount > 14 ? 6.0 : compact ? 6.6 : 7.4;
-  const cellPadding = rowCount > 18 ? 0.55 : rowCount > 14 ? 0.7 : 0.95;
+  const tableFontSize = 12;
+  const cellPadding = 0.8;
 
   // Judul dibuat sebagai blok tersendiri agar tidak bertabrakan dengan identitas mahasiswa.
   const titleY = startY + 4;
@@ -145,8 +143,8 @@ export async function exportMasterKrsReportPdf(report: {
     body: left,
     theme: 'plain',
     styles: {
-      fontSize: compact ? 7.0 : 7.8,
-      cellPadding: compact ? 0.55 : 0.8,
+      fontSize: 12,
+      cellPadding: 0.8,
       minCellHeight: 3.2,
     },
     columnStyles: {
@@ -206,9 +204,9 @@ export async function exportMasterKrsReportPdf(report: {
     columnStyles: {
       0: { cellWidth: 8, halign: 'center' },
       1: { cellWidth: 18 },
-      2: { cellWidth: 46 },
-      3: { cellWidth: 36 },
-      4: { cellWidth: 62 },
+      2: { cellWidth: 58 },
+      3: { cellWidth: 52, overflow: 'ellipsize', cellWidth: 52 },
+      4: { cellWidth: 34 },
       5: { cellWidth: 12, halign: 'center' },
     },
     margin: { left: 14, right: 14, bottom: 64 },
