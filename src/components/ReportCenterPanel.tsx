@@ -37,7 +37,7 @@ function describeDocxError(error:unknown):string{
  return error instanceof Error?error.message:'Kesalahan tidak dikenal saat membaca template Word.';
 }
 function repairSplitDocxTags(zip:PizZip):void{
- const targets=Object.keys(zip.files).filter(name=>/^word\\/(document|header\\d*|footer\\d*|footnotes|endnotes)\\.xml$/.test(name));
+ const targets=Object.keys(zip.files).filter(name=>/^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/.test(name));
  for(const name of targets){
   const file=zip.file(name);if(!file)continue;
   const xml=file.asText();
@@ -52,7 +52,7 @@ function repairSplitDocxTags(zip:PizZip):void{
     changed=false;
     const values=nodes.map(node=>node.textContent||'');
     const combined=values.join('');
-    const match=/\\{\\{[^{}]+\\}\\}/.exec(combined);
+    const match=/\{\{[^{}]+\}\}/.exec(combined);
     if(!match)break;
     const start=match.index,end=start+match[0].length;
     let offset=0,startIndex=-1,endIndex=-1,startLocal=0,endLocal=0;
