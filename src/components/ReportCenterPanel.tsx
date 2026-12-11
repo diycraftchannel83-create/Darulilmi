@@ -55,6 +55,12 @@ function renderPdf(r:Report,t:Template){
  doc.setFontSize(7);doc.text('Template: '+t.name+' · versi '+t.version,14,doc.internal.pageSize.getHeight()-7);
  doc.save(slug(r.title)+'-v'+t.version+'.pdf');
 }
+export async function exportKrsUsingActiveTemplate(krsId:string):Promise<void>{
+ const result=await apiFetch<Result>('/api/reports/generate',{method:'POST',body:JSON.stringify({reportType:'krs',krsId})});
+ if(result.template.fileType==='DOCX') await renderDocx(result.report,result.template);
+ else await renderXlsx(result.report,result.template);
+}
+
 export const ReportCenterPanel:React.FC<{role:'admin'|'dosen'|'mahasiswa'}>=({role})=>{
  const [templates,setTemplates]=useState<Template[]>([]);const [history,setHistory]=useState<HistoryItem[]>([]);
  const [kind,setKind]=useState<Kind>('krs');const [busy,setBusy]=useState(false);const [historyBusy,setHistoryBusy]=useState('');
