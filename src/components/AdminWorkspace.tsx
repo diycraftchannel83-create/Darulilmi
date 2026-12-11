@@ -1133,6 +1133,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {activeTab === 'perpustakaan' && (
         <OnlineLibraryPanel
           resources={libraryResources}
+          prodiList={prodiList}
+          courses={courses}
           canUpload={true}
           isAdmin={true}
           onRefresh={onRefresh}
