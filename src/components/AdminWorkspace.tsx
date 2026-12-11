@@ -52,6 +52,7 @@ import { PhotoUploadField, processArticleCoverFile } from './PhotoUploadField';
 import { PmbViewerPanel } from './PmbViewerPanel';
 import { RichTextEditor } from './RichTextEditor';
 import { SystemPayloadManager } from './SystemPayloadManager';
+import { AdminReportTemplatePanel } from './AdminReportTemplatePanel';
 
 export type AdminTab =
   | 'rekapitulasi'
@@ -1751,7 +1752,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
         </div>
       )}
 
-      {activeTab === 'sistem' && <SystemPayloadManager />}
+      {activeTab === 'sistem' && (
+        <div className="space-y-6">
+          <AdminReportTemplatePanel />
+          <SystemPayloadManager />
+        </div>
+      )}
 
       {activeTab === 'master_data' && (
         <div className="space-y-6">
