@@ -162,9 +162,31 @@ if($path==='/reports/generate' && $method==='POST') {
       $rows=$courseRows;
       $fields['totalSks']=$courseRows?array_sum(array_column($courseRows,'sks')):(int)($first['totalSks']??0);
       $paId=(string)($first['dosenPaId']??$stu['dosenPaId']??''); $paName='Belum ditetapkan'; $paNidn='';
-      foreach($lecturers as $lec) if(($lec['id']??'')===$paId) { $paName=(string)($lec['nama']??'-'); $paNidn=(string)($lec['nidn']??''); break; }
+      foreach($lecturers as $lec) {
+        if(($lec['id']??'')===$paId) {
+          $paName=trim((string)($lec['nama']??'-'));
+          $paGelar=trim((string)($lec['gelar']??''));
+          if($paGelar!=='' && $paName!=='-' && stripos($paName,$paGelar)===false) $paName.=', '.$paGelar;
+          $paNidn=(string)($lec['nidn']??'');
+          break;
+        }
+      }
       $fields['namaDosenPa']=$paName; $fields['nidnDosenPa']=$paNidn;
-      $fields['namaKetuaProdi']='Hj. Dedeh Holipah';
+
+      // Ambil gelar Ketua Prodi dari master data dosen, tanpa mengarang gelar.
+      $ketuaNama='Hj. Dedeh Holipah'; $ketuaNidn='';
+      foreach($lecturers as $lec) {
+        $namaLec=trim((string)($lec['nama']??''));
+        if($namaLec!=='' && stripos($namaLec,'Dedeh Holipah')!==false) {
+          $ketuaGelar=trim((string)($lec['gelar']??''));
+          if($ketuaGelar!=='' && stripos($namaLec,$ketuaGelar)===false) $namaLec.=', '.$ketuaGelar;
+          $ketuaNama=$namaLec;
+          $ketuaNidn=(string)($lec['nidn']??'');
+          break;
+        }
+      }
+      $fields['namaKetuaProdi']=$ketuaNama;
+      $fields['nidnKetuaProdi']=$ketuaNidn;
       $fields['prodi']='Manajemen Pendidikan Islam (MPI)';
     }
   } elseif($type==='khs'||$type==='transkrip') {
