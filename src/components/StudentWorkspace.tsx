@@ -411,7 +411,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                   {student.semesterAktif}
                 </p>
                 <h1 className="mt-1 text-xl sm:text-2xl font-bold text-slate-900">
-                  Assalamualaikum {userName}
+                 {userName}
                 </h1>
                 <p className="mt-1 text-sm text-slate-600">
                   Dosen Pembimbing Akademik (PA):{' '}
