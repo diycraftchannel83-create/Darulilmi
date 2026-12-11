@@ -83,7 +83,7 @@ async function renderDocx(r:Report,t:Template){
  try{
   const zip=new PizZip(bytes(t.fileBase64));
   repairSplitDocxTags(zip);
-  const doc=new Docxtemplater(zip,{paragraphLoop:true,linebreaks:true});
+  const doc=new Docxtemplater(zip,{paragraphLoop:true,linebreaks:true,delimiters:{start:'{{',end:'}}'}});
   doc.render({...r.fields,rows:r.rows});
   const blob=doc.getZip().generate({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
   save(blob,slug(r.title)+'-v'+t.version+'.docx');
