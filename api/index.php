@@ -152,9 +152,19 @@ if($path==='/reports/generate' && $method==='POST') {
       foreach($courseRefs as $courseRef) {
         $courseId=is_array($courseRef)?(string)($courseRef['id']??$courseRef['courseId']??$courseRef['kode']??''):(string)$courseRef;
         foreach($courses as $course) if(in_array($courseId,[(string)($course['id']??''),(string)($course['kode']??''),(string)($course['nama']??'')],true)) {
-          $lecturerName=(string)($course['dosenNama']??'');
-          if($lecturerName==='') foreach($lecturers as $lec) if(($lec['id']??'')===($course['dosenId']??'')) { $lecturerName=(string)($lec['nama']??'-'); break; }
-          $courseRows[]=['nomor'=>count($courseRows)+1,'kode'=>(string)($course['kode']??''),'mataKuliah'=>(string)($course['nama']??''),'sks'=>(int)($course['sks']??0),'dosen'=>$lecturerName!==''?$lecturerName:'Belum ditetapkan','jadwal'=>trim((string)($course['hari']??'').' '.(string)($course['jamMulai']??'').' - '.(string)($course['jamSelesai']??''))?:'Belum dijadwalkan'];
+          $lecturerName=trim((string)($course['dosenNama']??''));
+          $lecturerRecord=null;
+          foreach($lecturers as $lec) {
+            if(!empty($course['dosenId']) && (string)($lec['id']??'')===(string)$course['dosenId']) { $lecturerRecord=$lec; break; }
+            if($lecturerName!=='' && strcasecmp(trim((string)($lec['nama']??'')),$lecturerName)===0) $lecturerRecord=$lec;
+          }
+          if($lecturerRecord!==null) {
+            $lecturerName=trim((string)($lecturerRecord['nama']??$lecturerName));
+            $lecturerDegree=trim((string)($lecturerRecord['gelar']??''));
+            if($lecturerDegree!=='' && stripos($lecturerName,$lecturerDegree)===false) $lecturerName.=', '.$lecturerDegree;
+          }
+          if($lecturerName==='') $lecturerName='Belum ditetapkan';
+          $courseRows[]=['nomor'=>count($courseRows)+1,'kode'=>(string)($course['kode']??''),'mataKuliah'=>(string)($course['nama']??''),'sks'=>(int)($course['sks']??0),'dosen'=>$lecturerName,'jadwal'=>trim((string)($course['hari']??'').' '.(string)($course['jamMulai']??'').' - '.(string)($course['jamSelesai']??''))?:'Belum dijadwalkan'];
           break;
         }
       }
