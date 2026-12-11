@@ -154,7 +154,12 @@ if($path==='/reports/generate' && $method==='POST') {
   $studentScope=[];
   if($role==='mahasiswa') $studentScope[(string)$studentProfile['id']]=$studentProfile;
   elseif($role==='dosen') {
-    foreach($students as $item) if(is_array($item)&&((string)($item['dosenPaId']??'')===$profileId)) $studentScope[(string)$item['id']]=$item;
+    // Dosen dapat mencetak laporan KRS seluruh mahasiswa MPI, bukan hanya mahasiswa PA-nya.
+    // Untuk laporan lain, cakupan dosen tetap dibatasi sesuai kewenangan masing-masing.
+    foreach($students as $item) if(is_array($item)&&(
+      ($type==='krs' && isAvailableProdi($item['prodi']??'')) ||
+      ($type!=='krs' && (string)($item['dosenPaId']??'')===$profileId)
+    )) $studentScope[(string)$item['id']]=$item;
   } else foreach($students as $item) if(is_array($item)&&isAvailableProdi($item['prodi']??'')) $studentScope[(string)$item['id']]=$item;
 
   $rows=[]; $headers=[]; $title='Laporan Akademik'; $fields=[
@@ -308,7 +313,14 @@ if($path==='/reports/generate' && $method==='POST') {
   if($type==='pembayaran'&&$role==='dosen')out(['error'=>'Laporan pembayaran hanya dapat diakses Admin dan mahasiswa pemilik tagihan.'],403);
   $scope=[];
   if($role==='mahasiswa')$scope[(string)$studentProfile['id']]=$studentProfile;
-  elseif($role==='dosen'){foreach($students as $x)if(is_array($x)&&($x['dosenPaId']??'')===$profileId)$scope[(string)$x['id']]=$x;}
+  elseif($role==='dosen'){
+    // Laporan KRS boleh dicetak semua dosen untuk seluruh mahasiswa MPI.
+    // Pembatasan PA tetap berlaku untuk jenis laporan selain KRS.
+    foreach($students as $x)if(is_array($x)&&(
+      ($type==='krs'&&isAvailableProdi($x['prodi']??''))||
+      ($type!=='krs'&&($x['dosenPaId']??'')===$profileId)
+    ))$scope[(string)$x['id']]=$x;
+  }
   else foreach($students as $x)if(is_array($x)&&isAvailableProdi($x['prodi']??''))$scope[(string)$x['id']]=$x;
   $rows=[];$headers=[];$title='Laporan Akademik';
   $fields=['namaKampus'=>'STIT Darul Ilmi Tasikmalaya','tanggalCetak'=>date('d-m-Y H:i'),'tahunAkademik'=>(string)($d['tahunAkademikAktif']??'-'),'namaPengguna'=>(string)($u['name']??'-'),'peran'=>$role];
