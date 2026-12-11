@@ -385,6 +385,7 @@ export default function App() {
             activeTab={studentTab}
             onSelectTab={setStudentTab}
             userName={user.name}
+            loginUsername={user.username || user.email || ''}
             student={studentProfile}
             lecturers={lecturers}
             courses={courses}
@@ -403,6 +404,7 @@ export default function App() {
             activeTab={lecturerTab}
             onSelectTab={setLecturerTab}
             userName={user.name}
+            loginUsername={user.username || user.email || ''}
             lecturer={lecturerProfile}
             lecturers={lecturers}
             courses={courses}
