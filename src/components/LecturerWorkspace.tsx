@@ -20,6 +20,7 @@ import type {
   LibraryResource,
   PmbApplication,
   Student,
+  StudyProgram,
 } from '../types/siakad';
 import { calculateGradeMetrics } from '../utils/academicLogic';
 import { apiFetch } from '../utils/apiClient';
@@ -43,6 +44,7 @@ interface LecturerWorkspaceProps {
   userName: string;
   lecturer: Lecturer | null;
   courses: Course[];
+  prodiList: StudyProgram[];
   students: Student[];
   krsList: KrsRecord[];
   grades: GradeRecord[];
@@ -81,6 +83,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
   userName,
   lecturer,
   courses,
+  prodiList,
   students,
   krsList,
   grades,
@@ -748,6 +751,8 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
       {activeTab === 'perpustakaan' && (
         <OnlineLibraryPanel
           resources={libraryResources}
+          prodiList={prodiList}
+          courses={courses}
           canUpload={true}
           isAdmin={false}
           onRefresh={onRefresh}
