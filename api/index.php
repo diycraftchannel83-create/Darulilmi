@@ -242,6 +242,22 @@ if(isset($collections[$collectionPath])) {
    if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id; if($key==='users' && ($items[$idx]['role']??'')==='admin') { $adminCount=count(array_filter($d['users']??[],static fn($account)=>(($account['role']??'')==='admin'))); if($adminCount<=1 && (($updated['role']??'')!=='admin' || empty($updated['active']))) out(['error'=>'Akun Admin terakhir tidak dapat dinonaktifkan atau diubah menjadi role lain. Buat akun Admin lain terlebih dahulu.'],409); }
      if(in_array($key,['students','lecturers','classes','courses','pmbApplications'],true)) $updated['prodi']='Manajemen Pendidikan Islam (MPI)';
      if($key==='prodiList') requireAvailableProdi($updated,$key);
+     if($key==='library') {
+       $selectedProdi=trim((string)($updated['prodi']??''));
+       $registeredProdi=array_values(array_filter(($d['prodiList']??[]),static fn($program)=>is_array($program)&&(($program['status']??'')==='Aktif')&&isAvailableProdi($program['nama']??'')));
+       $allowedNames=array_map(static fn($program)=>trim((string)($program['nama']??'')),$registeredProdi);
+       if($selectedProdi===''||!in_array($selectedProdi,$allowedNames,true)) out(['error'=>'Pilih Program Studi yang terdaftar dan berstatus Aktif pada Master Data Program Studi.'],400);
+       $encodedFile=(string)($b['fileBase64']??'');
+       if($encodedFile!=='') {
+         $maxEncoded=(int)ceil((50*1024*1024)/3)*4;
+         if(strlen($encodedFile)>$maxEncoded) out(['error'=>'Ukuran file maksimal 50 MB.'],413);
+         $decodedFile=base64_decode($encodedFile,true);
+         if($decodedFile===false) out(['error'=>'Format berkas unggahan tidak valid.'],400);
+         if(strlen($decodedFile)>50*1024*1024) out(['error'=>'Ukuran file maksimal 50 MB.'],413);
+         unset($decodedFile);
+       }
+       if(array_key_exists('mataKuliahTerkait',$b)) $updated['mataKuliahTerkait']=array_values(array_unique(array_filter(array_map('trim',(array)$b['mataKuliahTerkait']),static fn($name)=>$name!=='')));
+     }
      if($key==='articles') { $now=date(DATE_ATOM); if(empty($updated['publishedAt'])) $updated['publishedAt']=$updated['updatedAt']??$now; $updated['updatedAt']=$now; }
      if($key==='students') {
        $username=strtolower(trim((string)($b['username']??'')));
