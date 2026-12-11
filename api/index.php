@@ -188,6 +188,22 @@ if(isset($collections[$collectionPath])) {
    requireRole($u,$writeRoles);
    if($key==='notifications'){} // reserved
    $item=$b; if(empty($item['id'])) $item['id']=newId(rtrim(basename($path),'s')?:'rec');
+   if($key==='library') {
+     $selectedProdi=trim((string)($item['prodi']??''));
+     $registeredProdi=array_values(array_filter(($d['prodiList']??[]),static fn($program)=>is_array($program)&&(($program['status']??'')==='Aktif')&&isAvailableProdi($program['nama']??'')));
+     $allowedNames=array_map(static fn($program)=>trim((string)($program['nama']??'')),$registeredProdi);
+     if($selectedProdi===''||!in_array($selectedProdi,$allowedNames,true)) out(['error'=>'Pilih Program Studi yang terdaftar dan berstatus Aktif pada Master Data Program Studi.'],400);
+     $encodedFile=(string)($item['fileBase64']??'');
+     $maxEncoded=(int)ceil((50*1024*1024)/3)*4;
+     if(strlen($encodedFile)>$maxEncoded) out(['error'=>'Ukuran file maksimal 50 MB.'],413);
+     if($encodedFile!=='') {
+       $decodedFile=base64_decode($encodedFile,true);
+       if($decodedFile===false) out(['error'=>'Format berkas unggahan tidak valid.'],400);
+       if(strlen($decodedFile)>50*1024*1024) out(['error'=>'Ukuran file maksimal 50 MB.'],413);
+       unset($decodedFile);
+     }
+     $item['mataKuliahTerkait']=array_values(array_unique(array_filter(array_map('trim',(array)($item['mataKuliahTerkait']??[])),static fn($name)=>$name!=='')));
+   }
    if(in_array($key,['students','lecturers','classes','courses','pmbApplications'],true)) $item['prodi']='Manajemen Pendidikan Islam (MPI)';
    if($key==='prodiList' && !isAvailableProdi($item['nama']??'')) out(['error'=>'Hanya Program Studi Manajemen Pendidikan Islam (MPI) yang tersedia.'],400);
    if($key==='students') {
