@@ -2074,9 +2074,23 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
   };
 
   const handleDelete = async (rec: KrsRecord) => {
-    await apiFetch(`/api/krs/${rec.id}`, { method: 'DELETE' });
-    onFeedback(`Data KRS ${String(rec.studentName ?? rec.nim ?? rec.id)} (Semester ${rec.semester ?? '-'}) telah dihapus.`);
-    await onRefresh();
+    const recordId = String(rec?.id ?? '').trim();
+    if (!recordId) {
+      onFeedback('KRS tidak dapat dihapus karena ID data tidak ditemukan. Data lain tetap aman.');
+      return;
+    }
+    try {
+      await apiFetch(`/api/krs/${encodeURIComponent(recordId)}`, { method: 'DELETE' });
+      onFeedback(`Data KRS ${String(rec.studentName ?? rec.nim ?? recordId)} (Semester ${rec.semester ?? '-'}) telah dihapus.`);
+      try {
+        await onRefresh();
+      } catch (refreshError) {
+        // Jangan biarkan kegagalan pemuatan ulang setelah penghapusan merusak seluruh halaman admin.
+        onFeedback(`KRS berhasil dihapus, tetapi data terbaru belum termuat. Silakan tekan Muat Ulang. ${refreshError instanceof Error ? refreshError.message : ''}`);
+      }
+    } catch (error) {
+      onFeedback(error instanceof Error ? `Gagal menghapus KRS: ${error.message}` : 'Gagal menghapus KRS. Data tidak diubah.');
+    }
   };
 
   return (
