@@ -25,6 +25,7 @@ import type {
   StudyProgram,
 } from '../types/siakad';
 import { calculateGradeMetrics } from '../utils/academicLogic';
+import campusLogoUrl from '../assets/images/logo.png';
 import { apiFetch } from '../utils/apiClient';
 import { CascadingAddressInput } from './CascadingAddressInput';
 import { OnlineLibraryPanel } from './OnlineLibraryPanel';
@@ -201,13 +202,17 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
     const statusLabel = krs.status === 'disetujui' ? 'Disetujui' : krs.status === 'ditolak' ? 'Ditolak' : krs.status === 'menunggu_pa' ? 'Menunggu Persetujuan Dosen PA' : 'Draft';
     const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Kartu Rencana Studi - ${escapeHtml(krs.nim)}</title><style>
       @page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;font-size:10pt;margin:0}
-      .kop{display:flex;align-items:center;gap:14px;border-bottom:3px double #111;padding-bottom:10px;margin-bottom:14px}
-      .logo{width:76px;height:76px;object-fit:contain}.koptext{text-align:center;flex:1}.koptext h1{font-size:16pt;margin:0 0 4px;text-transform:uppercase}.koptext h2{font-size:12pt;margin:0 0 4px}.koptext p{font-size:8.5pt;margin:2px 0}
+      .kop{position:relative;min-height:34mm;padding:0 0 8mm 27mm;margin:0 0 7mm;border-bottom:0.9mm solid #047857}
+      .kop:after{content:"";position:absolute;left:0;right:0;bottom:-1.5mm;border-bottom:0.35mm solid #eab308}
+      .logo{position:absolute;left:0;top:0;width:22mm;height:22mm;object-fit:contain}
+      .koptext{text-align:center;width:100%;color:#0f172a}.koptext h1{font-size:11pt;line-height:1.2;color:#064e3b;margin:1mm 0 1.5mm;font-weight:700;text-transform:uppercase}
+      .koptext h2{font-size:14.5pt;line-height:1.2;color:#047857;margin:0 0 1.5mm;font-weight:700}
+      .koptext p{font-size:8.5pt;line-height:1.2;margin:1mm 0;color:#0f172a}
       h3{font-size:11pt;text-align:center;margin:16px 0 10px;text-decoration:underline}.section{font-weight:bold;background:#f0f0f0;padding:6px;margin:12px 0 6px}
       table{width:100%;border-collapse:collapse}td,th{border:1px solid #555;padding:6px 5px;vertical-align:top}th{background:#eee;text-align:center}.info td{border:0;padding:3px 4px}.info td:first-child{width:155px}.center{text-align:center}
       .signatures{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:42px;text-align:center;page-break-inside:avoid}.sign{min-height:112px}.sign .space{height:68px}.note{font-size:8pt;margin-top:12px}
       </style></head><body>
-      <header class="kop"><img class="logo" src="/src/assets/images/logo.png" onerror="this.style.display='none'"><div class="koptext"><h1>Sekolah Tinggi Ilmu Tarbiyah (STIT) Darul Ilmi</h1><h2>TASIKMALAYA</h2><p>Yayasan Attaqwa Cirahayu</p><p>KARTU RENCANA STUDI (KRS)</p></div></header>
+      <header class="kop"><img class="logo" src="${campusLogoUrl}" onerror="this.style.display='none'"><div class="koptext"><h1>SEKOLAH TINGGI ILMU TARBIYAH</h1><h2>STIT DARUL ILMI TASIKMALAYA</h2><p>SK Menteri Agama Republik Indonesia No. 536 Tahun 2026</p><p>Alamat: Jl. Cirahayu Sindangraja Jamanis Tasikmalaya Jawa Barat 46175</p></div></header>
       <h3>KARTU RENCANA STUDI MAHASISWA</h3>
       <div class="section">IDENTITAS DAN STATUS MAHASISWA</div><table class="info">
       <tr><td>Nama Mahasiswa</td><td>: <b>${escapeHtml(student?.nama || krs.studentName)}</b></td><td>NIM</td><td>: ${escapeHtml(student?.nim || krs.nim)}</td></tr>
