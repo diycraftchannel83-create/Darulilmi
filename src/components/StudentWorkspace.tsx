@@ -34,7 +34,7 @@ import { exportReceiptPdf, exportTranscriptPdf } from '../utils/exportReports';
 import { CascadingAddressInput } from './CascadingAddressInput';
 import { OnlineLibraryPanel } from './OnlineLibraryPanel';
 import { PhotoUploadField, processProfilePhotoFile } from './PhotoUploadField';
-import { ReportCenterPanel } from './ReportCenterPanel';
+import { ReportCenterPanel, exportKrsUsingActiveTemplate } from './ReportCenterPanel';
 
 export type StudentTab =
   | 'ringkasan'
@@ -103,6 +103,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
   const [enableAutoApprove, setEnableAutoApprove] = useState(true);
   const [krsFeedback, setKrsFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
   const [submittingKrs, setSubmittingKrs] = useState(false);
+  const [printingKrs, setPrintingKrs] = useState(false);
 
   const [scheduleView, setScheduleView] = useState<'grid' | 'table'>('grid');
   const [semesterFilter, setSemesterFilter] = useState<string>('semua');
@@ -219,6 +220,23 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
       }
       return [...prev, course.id];
     });
+  };
+
+  const handlePrintKrs = async () => {
+    if (!currentKrs || currentKrs.status === 'draft') return;
+    setPrintingKrs(true);
+    setKrsFeedback(null);
+    try {
+      await exportKrsUsingActiveTemplate(currentKrs.id);
+      setKrsFeedback({ type: 'ok', msg: 'Dokumen KRS berhasil dibuat.' });
+    } catch (err) {
+      setKrsFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : 'Gagal mencetak KRS.',
+      });
+    } finally {
+      setPrintingKrs(false);
+    }
   };
 
   const handleSubmitKrs = async () => {
@@ -571,7 +589,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                   Aturan Kuota Anda: <span className="font-semibold text-slate-900">{ruleLabel}</span>
                 </p>
               </div>
-              <div className="flex items-center gap-6">
+              <div className="flex flex-wrap items-center gap-4">
                 <div>
                   <p className="text-xs text-slate-500">SKS Dipilih / Maksimal</p>
                   <p className="text-xl font-bold font-mono tabular-nums text-emerald-700">
@@ -586,10 +604,23 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                         ? 'Disetujui PA'
                         : currentKrs.status === 'menunggu_pa'
                         ? 'Menunggu Validasi PA'
-                        : 'Ditolak PA'
+                        : currentKrs.status === 'ditolak'
+                          ? 'Ditolak PA'
+                          : 'Draft Baru'
                       : 'Draft Baru'}
                   </p>
                 </div>
+                {currentKrs && currentKrs.status !== 'draft' && (
+                  <button
+                    type="button"
+                    onClick={() => void handlePrintKrs()}
+                    disabled={printingKrs}
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <Printer className="h-4 w-4" />
+                    {printingKrs ? 'Menyiapkan PDF...' : 'Cetak KRS PDF'}
+                  </button>
+                )}
               </div>
             </div>
 
