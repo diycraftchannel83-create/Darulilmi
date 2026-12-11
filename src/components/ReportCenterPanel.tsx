@@ -21,12 +21,31 @@ const TYPES:{value:Kind;label:string}[]=[
 const bytes=(v:string)=>{const raw=atob(v);const out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out;};
 const save=(blob:Blob,name:string)=>{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);};
 const slug=(v:string)=>v.toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,'');
+function describeDocxError(error:unknown):string{
+ const err=error as any;
+ const nested=Array.isArray(err?.properties?.errors)?err.properties.errors:[];
+ if(nested.length){
+  return nested.map((item:any,index:number)=>{
+   const p=item?.properties??{};
+   const reason=String(p.explanation||item?.message||'Struktur placeholder tidak valid');
+   const tag=p.xtag?(' Tag: '+String(p.xtag)+'.'):'';
+   const id=p.id?(' Kode: '+String(p.id)+'.'):'';
+   const context=p.context?(' Konteks: '+String(p.context).slice(0,180)+'.'):'';
+   return (index+1)+'. '+reason+tag+id+context;
+  }).join(' ');
+ }
+ return error instanceof Error?error.message:'Kesalahan tidak dikenal saat membaca template Word.';
+}
 async function renderDocx(r:Report,t:Template){
- const zip=new PizZip(bytes(t.fileBase64));
- const doc=new Docxtemplater(zip,{paragraphLoop:true,linebreaks:true});
- doc.render({...r.fields,rows:r.rows});
- const blob=doc.getZip().generate({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
- save(blob,slug(r.title)+'-v'+t.version+'.docx');
+ try{
+  const zip=new PizZip(bytes(t.fileBase64));
+  const doc=new Docxtemplater(zip,{paragraphLoop:true,linebreaks:true});
+  doc.render({...r.fields,rows:r.rows});
+  const blob=doc.getZip().generate({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  save(blob,slug(r.title)+'-v'+t.version+'.docx');
+ }catch(error){
+  throw new Error('Template Word "'+t.fileName+'" versi '+t.version+' tidak dapat diproses. '+describeDocxError(error)+' Periksa pasangan tag {{#rows}} dan {{/rows}} serta ejaan placeholder di file DOCX.');
+ }
 }
 async function renderXlsx(r:Report,t:Template){
  const book=await XlsxPopulate.fromDataAsync(bytes(t.fileBase64));
