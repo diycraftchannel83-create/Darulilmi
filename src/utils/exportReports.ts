@@ -516,6 +516,77 @@ export async function exportKrsPdf(
   doc.save(`KRS_${safeStudent?.nim || krs.nim || 'Mahasiswa'}_Smt${krs.semester || ''}.pdf`);
 }
 
+export async function exportMasterKrsReportPdf(report: {
+  title: string;
+  generatedAt: string;
+  fields: Record<string, string | number>;
+  headers: string[];
+  rows: Record<string, string | number>[];
+}): Promise<void> {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const startY = await drawCampusKopSurat(doc);
+  const f = report.fields;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(6, 78, 59);
+  doc.text('KARTU RENCANA STUDI (KRS)', 148.5, startY, { align: 'center' });
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  const left = [
+    ['Nama Mahasiswa', String(f.namaMahasiswa || '-')],
+    ['NIM', String(f.nim || '-')],
+    ['Program Studi', String(f.prodi || 'Manajemen Pendidikan Islam (MPI)')],
+    ['Tahun Akademik', String(f.tahunAkademik || '-')],
+    ['Semester', String(f.semester || '-')],
+  ];
+  autoTable(doc, {
+    startY: startY + 6,
+    body: left,
+    theme: 'plain',
+    styles: { fontSize: 9, cellPadding: 1.2 },
+    columnStyles: { 0: { cellWidth: 35, fontStyle: 'bold' }, 1: { cellWidth: 100 } },
+    margin: { left: 14, right: 14 },
+  });
+  const infoY = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? startY + 30;
+  autoTable(doc, {
+    startY: infoY + 4,
+    head: [['No.', 'Kode MK', 'Nama Mata Kuliah', 'Nama Dosen', 'Jadwal Kuliah', 'SKS']],
+    body: report.rows.map((row, index) => [
+      String(row.nomor ?? index + 1),
+      String(row.kode ?? '-'),
+      String(row.mataKuliah ?? '-'),
+      String(row.dosen ?? 'Belum ditetapkan'),
+      String(row.jadwal ?? 'Belum dijadwalkan'),
+      String(row.sks ?? 0),
+    ]),
+    foot: [['', '', '', '', 'TOTAL SKS DIAMBIL', String(f.totalSks ?? 0)]],
+    showFoot: 'lastPage',
+    theme: 'grid',
+    styles: { fontSize: 8.5, cellPadding: 2, overflow: 'linebreak', valign: 'middle' },
+    headStyles: { fillColor: [4, 120, 87], textColor: 255, fontStyle: 'bold', halign: 'center' },
+    footStyles: { fillColor: [236, 253, 245], textColor: [6, 78, 59], fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 10, halign: 'center' }, 1: { cellWidth: 22 }, 2: { cellWidth: 62 }, 3: { cellWidth: 43 }, 4: { cellWidth: 76 }, 5: { cellWidth: 15, halign: 'center' } },
+    margin: { left: 14, right: 14 },
+  });
+  let finalY = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? infoY + 35;
+  if (finalY > 225) { doc.addPage(); finalY = 20; }
+  const signatureY = Math.max(finalY + 18, 190);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.text('Tasikmalaya, ' + new Date(report.generatedAt || Date.now()).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), 148.5, signatureY - 8, { align: 'center' });
+  doc.text('Mengetahui,', 55, signatureY, { align: 'center' });
+  doc.text('Dosen Pembimbing Akademik', 55, signatureY + 6, { align: 'center' });
+  doc.text('Ketua Program Studi MPI', 240, signatureY + 6, { align: 'center' });
+  doc.setFont('helvetica', 'bold');
+  doc.text(String(f.namaDosenPa || '........................................'), 55, signatureY + 28, { align: 'center' });
+  doc.text(String(f.namaKetuaProdi || 'Hj. Dedeh Holipah'), 240, signatureY + 28, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.text(f.nidnDosenPa ? 'NIDN. ' + String(f.nidnDosenPa) : 'NIDN. ................................', 55, signatureY + 33, { align: 'center' });
+  doc.text('NIDN. ................................', 240, signatureY + 33, { align: 'center' });
+  doc.save('KRS_' + String(f.nim || 'Mahasiswa') + '_Semester_' + String(f.semester || '') + '.pdf');
+}
+
 export async function exportReceiptPdf(payment: TuitionPayment): Promise<void> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' });
   const startY = await drawCampusKopSurat(doc);
