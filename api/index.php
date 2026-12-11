@@ -62,6 +62,32 @@ if($path==='/auth/me' && $method==='GET') { $u=requireUser($pdo,$d);out(['user'=
 if($path==='/public/frontpage' && $method==='GET') { $articles=array_values(array_filter($d['articles'],fn($a)=>($a['status']??'')==='published'));usort($articles,fn($a,$b)=>strcmp($b['publishedAt']??'',$a['publishedAt']??''));$ann=array_slice(array_values(array_filter($d['notifications'],fn($n)=>($n['targetRole']??'')==='semua')),0,6);out(['tahunAkademikAktif'=>$d['tahunAkademikAktif'],'stats'=>['totalMahasiswa'=>count($d['students']),'totalDosen'=>count($d['lecturers']),'totalMataKuliah'=>count($d['courses']),'totalProdi'=>count(array_filter($d['prodiList'],fn($p)=>(($p['status']??'')==='Aktif' && isAvailableProdi($p['nama']??''))))],'articles'=>$articles,'announcements'=>$ann]); }
 if($path==='/public/pmb' && $method==='POST') { $b['prodi']='Manajemen Pendidikan Islam (MPI)'; foreach(['nama','telepon','asalSekolah','prodi'] as $k)if(trim($b[$k]??'')==='')out(['error'=>'Nama, telepon, asal sekolah, dan program studi wajib diisi.'],400);$n=count($d['pmbApplications'])+1;$a=$b;$a['id']='pmb-'.bin2hex(random_bytes(4));$a['noPendaftaran']='PMB-2026-'.str_pad((string)$n,4,'0',STR_PAD_LEFT);$a['statusSeleksi']='menunggu';$a['createdAt']=date(DATE_ATOM);$d['pmbApplications'][]=$a;array_unshift($d['notifications'],['id'=>'ntf-'.bin2hex(random_bytes(4)),'judul'=>'Pendaftar PMB Baru: '.$a['nama'],'pesan'=>$a['nama'].' mendaftar ke Prodi '.$a['prodi'].'.','prioritas'=>'akademik','targetRole'=>'dosen','pengirim'=>'Sistem PMB STIT Darul Ilmi','createdAt'=>date(DATE_ATOM),'readBy'=>[]]);saveState($pdo,$d);out(['application'=>$a],201); }
 $u=requireUser($pdo,$d);
+// ---- Template laporan: versi baru diarsipkan tanpa menimpa versi terdahulu ----
+if($path==='/report-templates' && $method==='GET') {
+  $rows=is_array($d['reportTemplates']??null)?$d['reportTemplates']:[];
+  if(($u['role']??'')!=='admin') $rows=array_values(array_filter($rows,static fn($x)=>is_array($x)&&!empty($x['active'])));
+  usort($rows,static fn($a,$b)=>strcmp((string)($b['uploadedAt']??''),(string)($a['uploadedAt']??'')));
+  $rows=array_map(static function($x){unset($x['fileBase64']);return $x;},$rows);
+  out(['templates'=>$rows]);
+}
+if($path==='/report-templates' && $method==='POST') {
+  requireRole($u,['admin']);
+  $name=trim((string)($b['name']??'')); $type=(string)($b['reportType']??''); $fileName=basename((string)($b['fileName']??''));
+  $fileType=strtoupper((string)($b['fileType']??'')); $encoded=(string)($b['fileBase64']??'');
+  $allowed=['krs','khs','transkrip','mahasiswa','dosen','akademik','pembayaran','umum'];
+  if($name===''||mb_strlen($name)>120||!in_array($type,$allowed,true)||$fileName===''||!in_array($fileType,['DOCX','XLSX'],true)||strtolower(pathinfo($fileName,PATHINFO_EXTENSION))!==strtolower($fileType)) out(['error'=>'Nama, jenis laporan, dan berkas DOCX/XLSX wajib valid.'],400);
+  if($encoded===''||strlen($encoded)>7*1024*1024) out(['error'=>'Berkas kosong atau melebihi batas 5 MB.'],413);
+  $binary=base64_decode($encoded,true);
+  if($binary===false||strlen($binary)>5*1024*1024) out(['error'=>'Isi berkas tidak valid atau melebihi 5 MB.'],413);
+  $key=$type; $versions=[];
+  foreach(($d['reportTemplates']??[]) as $idx=>$old) if(is_array($old)&&($old['templateKey']??'')===$key) { $versions[]=(int)($old['version']??1); $d['reportTemplates'][$idx]['active']=false; }
+  $version=$versions?max($versions)+1:1;
+  $item=['id'=>'rpt-'.bin2hex(random_bytes(8)),'templateKey'=>$key,'name'=>$name,'reportType'=>$type,'fileName'=>$fileName,'fileType'=>$fileType,'mimeType'=>(string)($b['mimeType']??''),'fileSize'=>strlen($binary),'fileBase64'=>$encoded,'version'=>$version,'active'=>true,'uploadedBy'=>(string)($u['name']??$u['email']??'Admin'),'uploadedAt'=>date(DATE_ATOM)];
+  if(!isset($d['reportTemplates'])||!is_array($d['reportTemplates']))$d['reportTemplates']=[];
+  array_unshift($d['reportTemplates'],$item);
+  saveState($pdo,$d);
+  out(['ok'=>true,'template'=>array_diff_key($item,['fileBase64'=>true]),'message'=>'Template berhasil disimpan sebagai versi '.$version.'. Versi sebelumnya tetap tersimpan sebagai arsip.'],201);
+}
 // ---- Konsol payload sistem: khusus administrator ----
 if($path==='/system/payloads' && $method==='GET') {
   requireRole($u,['admin']);
