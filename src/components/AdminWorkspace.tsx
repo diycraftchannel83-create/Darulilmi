@@ -805,6 +805,26 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
   return (
     <div className="space-y-6">
+      {activeTab === 'rekapitulasi' && !report && (
+        <section className="rounded-xl border border-amber-200 bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+            <BarChart3 className="h-6 w-6" />
+          </div>
+          <h1 className="mt-3 text-lg font-bold text-slate-900">Rekapitulasi belum dapat dimuat</h1>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600">
+            Dashboard utama tetap dapat digunakan. Data KRS dan data akademik yang tersimpan tidak dihapus.
+            Muat ulang rekapitulasi untuk mencoba mengambil ringkasan laporan kembali.
+          </p>
+          <button
+            type="button"
+            onClick={() => void onRefresh()}
+            className="mt-5 inline-flex items-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
+          >
+            Muat Ulang Data
+          </button>
+        </section>
+      )}
+
       {activeTab === 'rekapitulasi' && report && (
         <>
           <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
