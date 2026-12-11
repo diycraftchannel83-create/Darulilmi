@@ -198,9 +198,27 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
     setScoreDrafts(nextDrafts);
   }, [selectedCourseId, enrolledStudentsForCourse.length, grades]);
 
-  const adviseeStudents = lecturer
-    ? students.filter((s) => s.dosenPaId === lecturer.id)
-    : students;
+  // Penugasan PA dapat tersimpan pada biodata mahasiswa dan/atau snapshot KRS.
+  // Gabungkan keduanya agar daftar bimbingan tetap akurat untuk data lama yang belum sinkron.
+  const adviseeStudents = useMemo(() => {
+    if (!lecturer) return [];
+    const lecturerKeys = new Set(
+      [lecturer.id, lecturer.userId, lecturer.nidn]
+        .filter((value): value is string => Boolean(value))
+        .map((value) => value.trim().toLowerCase())
+    );
+    const assignedStudentIds = new Set(
+      krsList
+        .filter((krs) =>
+          lecturerKeys.has(String(krs.dosenPaId || '').trim().toLowerCase())
+        )
+        .map((krs) => krs.studentId)
+    );
+    return students.filter((student) => {
+      const assignedPa = String(student.dosenPaId || '').trim().toLowerCase();
+      return lecturerKeys.has(assignedPa) || assignedStudentIds.has(student.id);
+    });
+  }, [lecturer, students, krsList]);
   const adviseeStudentIds = new Set(adviseeStudents.map((student) => student.id));
   const pendingKrs = krsList.filter(
     (k) => k.status === 'menunggu_pa' && adviseeStudentIds.has(k.studentId)
