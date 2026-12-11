@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   BellRing,
   CheckCircle2,
   Edit3,
