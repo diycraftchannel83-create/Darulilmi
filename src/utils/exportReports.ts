@@ -404,10 +404,15 @@ export async function exportKrsPdf(
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const startY = await drawCampusKopSurat(doc);
   const safeStudent = student;
-  const selectedCourses = (Array.isArray(krs.courseIds) ? krs.courseIds : [])
-    .map((id) => courses.find((course) => course.id === id))
-    .filter((course): course is Course => Boolean(course));
-  const totalSks = selectedCourses.reduce((sum, course) => sum + (Number(course.sks) || 0), 0);
+  const courseRefs = Array.isArray(krs.courseIds) ? krs.courseIds : [];
+  const selectedCourses = courseRefs
+    .map((ref) => {
+      const key = typeof ref === 'string' ? ref : String((ref as { id?: string; courseId?: string; kode?: string; code?: string })?.id || (ref as { courseId?: string })?.courseId || (ref as { kode?: string })?.kode || (ref as { code?: string })?.code || '');
+      return courses.find((course) => course.id === key || course.kode === key);
+    })
+    .filter((course, index, all): course is Course => Boolean(course) && all.findIndex((item) => item?.id === course?.id) === index);
+  const calculatedSks = selectedCourses.reduce((sum, course) => sum + (Number(course.sks) || 0), 0);
+  const totalSks = calculatedSks || Number(krs.totalSks) || 0;
   const dosenPa = lecturers.find((lecturer) => lecturer.id === (safeStudent?.dosenPaId || krs.dosenPaId));
   const normalizeProdiName = (value: string) => value.trim().toLowerCase().replace(/\s*\(mpi\)\s*$/i, '').replace(/\s+/g, ' ');
   const targetProdi = krs.prodi || safeStudent?.prodi || '';
@@ -420,7 +425,8 @@ export async function exportKrsPdf(
     /ketua\s*prodi/i.test(lecturer.jabatanFungsional || '') &&
     normalizeProdiName(lecturer.prodi || '') === normalizeProdiName(prodi?.nama || targetProdi)
   );
-  const ketuaProdi = ketuaById || (ketuaCandidates.length === 1 ? ketuaCandidates[0] : undefined);
+  const namedKetua = lecturers.find((lecturer) => normalizeProdiName(lecturer.nama).replace(/^hj\\.?\\s*/, '') === 'dedeh holipah');
+  const ketuaProdi = ketuaById || (ketuaCandidates.length === 1 ? ketuaCandidates[0] : undefined) || namedKetua;
   const lecturerName = (lecturer?: Lecturer) =>
     lecturer ? [lecturer.nama, lecturer.gelar].filter(Boolean).join(', ') : 'Belum ditetapkan';
 
