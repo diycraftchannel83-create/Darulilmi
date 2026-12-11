@@ -536,7 +536,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
                       <button type="button" onClick={() => setViewingKrs(krs)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"><Eye className="w-3.5 h-3.5" /> View KRS</button>
                       <button
                         type="button"
-                        onClick={() => handleManualValidate(krs.id, 'disetujui')
+                        onClick={() => handleManualValidate(krs.id, 'disetujui')}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
