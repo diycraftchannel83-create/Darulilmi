@@ -116,58 +116,50 @@ export default function App() {
   }, []);
 
   const loadDashboardData = useCallback(async (currentUser: AuthUser) => {
+    // Setiap endpoint dimuat secara terpisah agar satu API yang gagal (misalnya
+    // laporan atau KRS setelah validasi massal) tidak memblokir dashboard admin.
     const [
-      stuRes,
-      lecRes,
-      prdRes,
-      clsRes,
-      crsRes,
-      krsRes,
-      grdRes,
-      payRes,
-      ntfRes,
-      libRes,
+      stuRes, lecRes, prdRes, clsRes, crsRes,
+      krsRes, grdRes, payRes, ntfRes, libRes,
     ] = await Promise.all([
-      apiFetch<{ students: Student[] }>('/api/students'),
-      apiFetch<{ lecturers: Lecturer[] }>('/api/lecturers'),
-      apiFetch<{ prodiList: StudyProgram[] }>('/api/prodi'),
-      apiFetch<{ classes: AcademicClass[] }>('/api/classes'),
-      apiFetch<{ courses: Course[] }>('/api/courses'),
-      apiFetch<{ krsList: KrsRecord[] }>('/api/krs'),
-      apiFetch<{ grades: GradeRecord[] }>('/api/grades'),
-      apiFetch<{ payments: TuitionPayment[] }>('/api/payments'),
-      apiFetch<{ notifications: CampusNotification[] }>('/api/notifications'),
-      apiFetch<{ resources: LibraryResource[] }>('/api/library'),
+      apiFetch<{ students: Student[] }>('/api/students').catch(() => null),
+      apiFetch<{ lecturers: Lecturer[] }>('/api/lecturers').catch(() => null),
+      apiFetch<{ prodiList: StudyProgram[] }>('/api/prodi').catch(() => null),
+      apiFetch<{ classes: AcademicClass[] }>('/api/classes').catch(() => null),
+      apiFetch<{ courses: Course[] }>('/api/courses').catch(() => null),
+      apiFetch<{ krsList: KrsRecord[] }>('/api/krs').catch(() => null),
+      apiFetch<{ grades: GradeRecord[] }>('/api/grades').catch(() => null),
+      apiFetch<{ payments: TuitionPayment[] }>('/api/payments').catch(() => null),
+      apiFetch<{ notifications: CampusNotification[] }>('/api/notifications').catch(() => null),
+      apiFetch<{ resources: LibraryResource[] }>('/api/library').catch(() => null),
     ]);
 
-    // Normalize API payloads before updating React state. A missing or malformed
-    // collection must never turn a dashboard list into undefined and crash rendering.
-    setStudents(Array.isArray(stuRes?.students) ? stuRes.students : []);
-    setLecturers(Array.isArray(lecRes?.lecturers) ? lecRes.lecturers : []);
-    setProdiList(Array.isArray(prdRes?.prodiList) ? prdRes.prodiList : []);
-    setClasses(Array.isArray(clsRes?.classes) ? clsRes.classes : []);
-    setCourses(Array.isArray(crsRes?.courses) ? crsRes.courses : []);
-    setKrsList(Array.isArray(krsRes?.krsList) ? krsRes.krsList : []);
-    setGrades(Array.isArray(grdRes?.grades) ? grdRes.grades : []);
-    setPayments(Array.isArray(payRes?.payments) ? payRes.payments : []);
-    setNotifications(Array.isArray(ntfRes?.notifications) ? ntfRes.notifications : []);
-    setLibraryResources(Array.isArray(libRes?.resources) ? libRes.resources : []);
+    // Jika suatu endpoint gagal, pertahankan data terakhir yang berhasil dimuat.
+    if (stuRes) setStudents(Array.isArray(stuRes.students) ? stuRes.students : []);
+    if (lecRes) setLecturers(Array.isArray(lecRes.lecturers) ? lecRes.lecturers : []);
+    if (prdRes) setProdiList(Array.isArray(prdRes.prodiList) ? prdRes.prodiList : []);
+    if (clsRes) setClasses(Array.isArray(clsRes.classes) ? clsRes.classes : []);
+    if (crsRes) setCourses(Array.isArray(crsRes.courses) ? crsRes.courses : []);
+    if (krsRes) setKrsList(Array.isArray(krsRes.krsList) ? krsRes.krsList : []);
+    if (grdRes) setGrades(Array.isArray(grdRes.grades) ? grdRes.grades : []);
+    if (payRes) setPayments(Array.isArray(payRes.payments) ? payRes.payments : []);
+    if (ntfRes) setNotifications(Array.isArray(ntfRes.notifications) ? ntfRes.notifications : []);
+    if (libRes) setLibraryResources(Array.isArray(libRes.resources) ? libRes.resources : []);
 
     if (currentUser.role === 'admin' || currentUser.role === 'dosen') {
-      const pmbRes = await apiFetch<{ applications: PmbApplication[] }>('/api/pmb');
-      setPmbApplications(Array.isArray(pmbRes?.applications) ? pmbRes.applications : []);
+      const pmbRes = await apiFetch<{ applications: PmbApplication[] }>('/api/pmb').catch(() => null);
+      if (pmbRes) setPmbApplications(Array.isArray(pmbRes.applications) ? pmbRes.applications : []);
     }
 
     if (currentUser.role === 'admin') {
-      // Kegagalan endpoint rekapitulasi tidak boleh menggagalkan seluruh dashboard admin.
       const [artRes, usrRes, repRes] = await Promise.all([
-        apiFetch<{ articles: FrontpageArticle[] }>('/api/articles'),
-        apiFetch<{ users: AuthUser[] }>('/api/users'),
+        apiFetch<{ articles: FrontpageArticle[] }>('/api/articles').catch(() => null),
+        apiFetch<{ users: AuthUser[] }>('/api/users').catch(() => null),
         apiFetch<AcademicSummaryReport>('/api/reports/academic').catch(() => null),
       ]);
-      setArticles(Array.isArray(artRes?.articles) ? artRes.articles : []);
-      setUsers(Array.isArray(usrRes?.users) ? usrRes.users : []);
-      setReport(repRes && typeof repRes === 'object' ? repRes : null);
+      if (artRes) setArticles(Array.isArray(artRes.articles) ? artRes.articles : []);
+      if (usrRes) setUsers(Array.isArray(usrRes.users) ? usrRes.users : []);
+      if (repRes && typeof repRes === 'object') setReport(repRes);
     }
   }, []);
 
