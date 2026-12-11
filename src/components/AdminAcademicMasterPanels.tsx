@@ -1994,8 +1994,15 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
   const { maxSks, ruleLabel } = selectedStudent
     ? getMaxSksByIps(selectedStudent.ipsSebelumnya, krsSemester)
     : { maxSks: 24, ruleLabel: 'Maks. 24 SKS' };
-  const selectedCourses = safeCourses.filter((c) => krsCourseIds.includes(c.id));
-  const totalSelectedSks = selectedCourses.reduce((sum, c) => sum + c.sks, 0);
+  const normalizedKrsCourseIds = (Array.isArray(krsCourseIds) ? krsCourseIds : [])
+    .map((ref) => String(ref ?? '').trim())
+    .filter(Boolean);
+  const selectedCourses = safeCourses.filter((course) =>
+    normalizedKrsCourseIds.includes(String(course.id)) ||
+    normalizedKrsCourseIds.includes(String(course.kode))
+  );
+  const selectedCourseIds = selectedCourses.map((course) => course.id);
+  const totalSelectedSks = selectedCourses.reduce((sum, course) => sum + (Number(course.sks) || 0), 0);
   const scheduleConflicts = findScheduleConflicts(selectedCourses);
 
   const openModal = (rec?: KrsRecord) => {
@@ -2005,7 +2012,19 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
       setKrsStuId(rec.studentId);
       setKrsSemester(rec.semester);
       setKrsTahun(rec.tahunAkademik);
-      setKrsCourseIds(Array.isArray(rec.courseIds) ? rec.courseIds : []);
+      const storedCourseRefs = Array.isArray(rec.courseIds) ? rec.courseIds : [];
+      const resolvedCourseIds = storedCourseRefs
+        .map((ref: unknown) => {
+          if (typeof ref === 'string' || typeof ref === 'number') return String(ref);
+          if (ref && typeof ref === 'object') {
+            const item = ref as Record<string, unknown>;
+            return String(item.id ?? item.courseId ?? item.kode ?? item.code ?? '');
+          }
+          return '';
+        })
+        .map((ref) => safeCourses.find((course) => course.id === ref || course.kode === ref)?.id || '')
+        .filter(Boolean);
+      setKrsCourseIds(Array.from(new Set(resolvedCourseIds)));
       setKrsStatus(rec.status);
       setKrsNote(rec.catatanPA);
     } else {
@@ -2410,7 +2429,7 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
 
             <div className="border border-slate-200 rounded-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
               {courses.map((c) => {
-                const checked = krsCourseIds.includes(c.id);
+                const checked = selectedCourseIds.includes(c.id);
                 return (
                   <label
                     key={c.id}
