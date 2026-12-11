@@ -168,7 +168,9 @@ if($path==='/auth/register-student' && $method==='POST') {
  $d['students'][]=$stu; $d['users'][]=$usr; saveState($pdo,$d); out(['token'=>issueToken($pdo,$uid),'user'=>safeUser($usr)],201);
 }
 $collectionPath=$path; $collectionId=null;
-if($path!=='/payments/generate' && preg_match('#^(/(?:pmb|library|prodi|classes|courses|academic-years|students|lecturers|krs|grades|payments|articles|users))/([^/]+)$#',$path,$cm)) { $collectionPath=$cm[1]; $collectionId=urldecode($cm[2]); }
+// Keep dedicated KRS workflow endpoints out of the generic /{collection}/{id} CRUD matcher.
+// Otherwise /krs/submit is misread as an Admin-only update to a KRS record.
+if(!in_array($path,['/payments/generate','/krs/submit','/krs/admin'],true) && preg_match('#^(/(?:pmb|library|prodi|classes|courses|academic-years|students|lecturers|krs|grades|payments|articles|users))/([^/]+)$#',$path,$cm)) { $collectionPath=$cm[1]; $collectionId=urldecode($cm[2]); }
 if(isset($collections[$collectionPath])) {
  [$key,$outKey,$readRoles]=$collections[$collectionPath];
  if($readRoles) requireRole($u,$readRoles);
