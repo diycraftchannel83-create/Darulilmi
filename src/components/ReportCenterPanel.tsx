@@ -6,6 +6,7 @@ import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import XlsxPopulate from 'xlsx-populate/browser/xlsx-populate';
 import { apiFetch } from '../utils/apiClient';
+import { exportMasterKrsReportPdf } from '../utils/exportReports';
 
 type Kind = 'krs'|'khs'|'transkrip'|'mahasiswa'|'dosen'|'akademik'|'pembayaran'|'umum';
 interface Template { id:string; reportType:Kind; name:string; fileName:string; fileType:'DOCX'|'XLSX'; fileBase64:string; version:number; active:boolean; }
@@ -120,8 +121,7 @@ function renderPdf(r:Report,t:Template){
 }
 export async function exportKrsUsingActiveTemplate(krsId:string):Promise<void>{
  const result=await apiFetch<Result>('/api/reports/generate',{method:'POST',body:JSON.stringify({reportType:'krs',krsId})});
- if(result.template.fileType==='DOCX') await renderDocx(result.report,result.template);
- else await renderXlsx(result.report,result.template);
+ await exportMasterKrsReportPdf(result.report);
 }
 
 export const ReportCenterPanel:React.FC<{role:'admin'|'dosen'|'mahasiswa'}>=({role})=>{
@@ -132,7 +132,7 @@ export const ReportCenterPanel:React.FC<{role:'admin'|'dosen'|'mahasiswa'}>=({ro
  const active=templates.filter(x=>x.active);const selected=active.find(x=>x.reportType===kind);
  const refresh=async()=>{try{const [a,b]=await Promise.all([apiFetch<{templates:Template[]}>('/api/report-templates'),apiFetch<{history:HistoryItem[]}>('/api/reports/history')]);setTemplates(Array.isArray(a.templates)?a.templates:[]);setHistory(Array.isArray(b.history)?b.history:[]);setError('');}catch(e){setError(e instanceof Error?e.message:'Gagal memuat data laporan.');}};
  useEffect(()=>{void refresh();},[]);
- const download=async(result:Result,format:'template'|'pdf')=>{if(format==='pdf')renderPdf(result.report,result.template);else if(result.template.fileType==='DOCX')await renderDocx(result.report,result.template);else await renderXlsx(result.report,result.template);};
+ const download=async(result:Result,format:'template'|'pdf')=>{if(result.report.type==='krs'){await exportMasterKrsReportPdf(result.report);return;}if(format==='pdf')renderPdf(result.report,result.template);else if(result.template.fileType==='DOCX')await renderDocx(result.report,result.template);else await renderXlsx(result.report,result.template);};
  const generate=async()=>{setBusy(true);setError('');setMessage('');try{const result=await apiFetch<Result>('/api/reports/generate',{method:'POST',body:JSON.stringify({reportType:kind})});await download(result,'template');setMessage('Laporan dibuat memakai '+result.template.name+' versi '+result.template.version+'.');await refresh();}catch(e){setError(e instanceof Error?e.message:'Gagal membuat laporan. Periksa placeholder pada template.');}finally{setBusy(false);}};
  const downloadHistory=async(item:HistoryItem,format:'template'|'pdf')=>{setHistoryBusy(item.id);setError('');try{const result=await apiFetch<Result>('/api/reports/history/'+encodeURIComponent(item.id));await download(result,format);setMessage('Arsip dibuat ulang dengan template versi '+result.template.version+'.');}catch(e){setError(e instanceof Error?e.message:'Gagal membuka arsip laporan.');}finally{setHistoryBusy('');}};
  return <section className="space-y-5">
