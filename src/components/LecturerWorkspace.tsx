@@ -26,7 +26,7 @@ import type {
 } from '../types/siakad';
 import { calculateGradeMetrics } from '../utils/academicLogic';
 import { exportKrsUsingActiveTemplate } from './ReportCenterPanel';
-import { apiFetch } from '../utils/apiClient';
+import { apiFetch, setAuthToken } from '../utils/apiClient';
 import { CascadingAddressInput } from './CascadingAddressInput';
 import { OnlineLibraryPanel } from './OnlineLibraryPanel';
 import { PhotoUploadField, processProfilePhotoFile } from './PhotoUploadField';
@@ -47,6 +47,7 @@ interface LecturerWorkspaceProps {
   activeTab: LecturerTab;
   onSelectTab: (tab: LecturerTab) => void;
   userName: string;
+  loginUsername?: string;
   lecturer: Lecturer | null;
   lecturers: Lecturer[];
   courses: Course[];
@@ -87,6 +88,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
   activeTab,
   onSelectTab,
   userName,
+  loginUsername = '',
   lecturer,
   lecturers,
   courses,
@@ -137,6 +139,12 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
 
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState('');
+  const [credentialUsername, setCredentialUsername] = useState(loginUsername);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [credentialBusy, setCredentialBusy] = useState(false);
+  const [credentialMsg, setCredentialMsg] = useState('');
 
   useEffect(() => {
     if (!selectedCourseId && (myCourses[0]?.id || courses[0]?.id)) {
@@ -297,6 +305,26 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
     } finally {
       setQuickPhotoBusy(false);
     }
+  };
+
+  const handleSaveCredentials = async () => {
+    setCredentialMsg('');
+    if (newPassword !== confirmPassword) { setCredentialMsg('Konfirmasi password baru tidak sama.'); return; }
+    setCredentialBusy(true);
+    try {
+      const result = await apiFetch<{ token: string; username: string }>('/api/auth/credentials', {
+        method: 'POST',
+        body: JSON.stringify({ username: credentialUsername, currentPassword, newPassword }),
+      });
+      setAuthToken(result.token);
+      setCredentialUsername(result.username);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setCredentialMsg('ID Pengguna dan password berhasil diperbarui. Kredensial lama sudah tidak berlaku.');
+    } catch (err) {
+      setCredentialMsg(err instanceof Error ? err.message : 'Gagal memperbarui akun.');
+    } finally { setCredentialBusy(false); }
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -889,6 +917,18 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
               {profileMsg}
             </div>
           )}
+
+          <section className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
+            <div><h2 className="text-sm font-bold text-slate-900">Pengaturan Akun Login</h2><p className="text-xs text-slate-600">Ubah ID Pengguna dan password untuk masuk ke dashboard dosen. Password lama tidak ditampilkan.</p></div>
+            {credentialMsg && <p className="rounded-lg border border-emerald-200 bg-white p-2 text-xs text-emerald-800">{credentialMsg}</p>}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="text-xs font-medium text-slate-700">ID Pengguna / Username<input value={credentialUsername} onChange={e=>setCredentialUsername(e.target.value)} autoComplete="username" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" required /></label>
+              <label className="text-xs font-medium text-slate-700">Password Saat Ini<input type="password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} autoComplete="current-password" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" required /></label>
+              <label className="text-xs font-medium text-slate-700">Password Baru<input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} autoComplete="new-password" minLength={8} placeholder="Minimal 8 karakter" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" required /></label>
+              <label className="text-xs font-medium text-slate-700">Konfirmasi Password Baru<input type="password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} autoComplete="new-password" minLength={8} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" required /></label>
+            </div>
+            <button type="button" disabled={credentialBusy || !credentialUsername.trim() || !currentPassword || !newPassword || !confirmPassword} onClick={handleSaveCredentials} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">{credentialBusy ? 'Menyimpan...' : 'Simpan Perubahan Akun'}</button>
+          </section>
 
           <PhotoUploadField value={photoUrl} onChange={setPhotoUrl} name={lecturer.nama} />
 
