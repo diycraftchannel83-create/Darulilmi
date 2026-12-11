@@ -9,6 +9,7 @@ import {
   CreditCard,
   Database,
   FileEdit,
+  FileText,
   LayoutDashboard,
   PenLine,
   Shield,
@@ -319,6 +320,7 @@ export default function App() {
     { id: 'transkrip', label: 'KHS & Transkrip Nilai', icon: <Award className="w-4 h-4" /> },
     { id: 'pembayaran', label: 'Pembayaran UKT', icon: <CreditCard className="w-4 h-4" /> },
     { id: 'perpustakaan', label: 'Perpustakaan Online', icon: <BookMarked className="w-4 h-4" /> },
+    { id: 'laporan', label: 'Laporan & Cetak', icon: <FileText className="w-4 h-4" /> },
     { id: 'profil', label: 'Biodata & Alamat', icon: <UserCheck className="w-4 h-4" /> },
   ];
 
@@ -329,6 +331,7 @@ export default function App() {
     { id: 'jadwal', label: 'Jadwal Mengajar', icon: <BookOpen className="w-4 h-4" /> },
     { id: 'perpustakaan', label: 'Perpustakaan Online', icon: <BookMarked className="w-4 h-4" /> },
     { id: 'pmb', label: 'Data Pendaftar PMB', icon: <UserPlus className="w-4 h-4" /> },
+    { id: 'laporan', label: 'Laporan & Cetak', icon: <FileText className="w-4 h-4" /> },
     { id: 'profil', label: 'Biodata & Pendidikan', icon: <UserCheck className="w-4 h-4" /> },
   ];
 
@@ -338,6 +341,7 @@ export default function App() {
       label: 'Rekapitulasi & Ekspor',
       icon: <BarChart3 className="w-4 h-4" />,
     },
+    { id: 'laporan', label: 'Pusat Laporan', icon: <FileText className="w-4 h-4" /> },
     { id: 'pmb', label: 'Pendaftaran PMB', icon: <UserPlus className="w-4 h-4" /> },
     { id: 'perpustakaan', label: 'Perpustakaan Online', icon: <BookMarked className="w-4 h-4" /> },
     { id: 'artikel', label: 'Artikel Frontpage', icon: <FileEdit className="w-4 h-4" /> },
