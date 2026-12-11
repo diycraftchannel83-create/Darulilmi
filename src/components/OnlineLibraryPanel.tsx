@@ -9,12 +9,14 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
-import type { LibraryResource } from '../types/siakad';
+import React, { useEffect, useMemo, useState } from 'react';
+import type { Course, LibraryResource, StudyProgram } from '../types/siakad';
 import { apiFetch, getAuthToken } from '../utils/apiClient';
 
 interface OnlineLibraryPanelProps {
   resources: LibraryResource[];
+  prodiList: StudyProgram[];
+  courses: Course[];
   canUpload: boolean;
   isAdmin: boolean;
   onRefresh: () => Promise<void>;
@@ -31,6 +33,8 @@ const CATEGORIES: Array<LibraryResource['kategori'] | 'Semua'> = [
 
 export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
   resources,
+  prodiList,
+  courses,
   canUpload,
   isAdmin,
   onRefresh,
@@ -46,7 +50,14 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
   const [judul, setJudul] = useState('');
   const [penulis, setPenulis] = useState('');
   const [kategori, setKategori] = useState<LibraryResource['kategori']>('Modul Kuliah');
-  const [prodi, setProdi] = useState('Semua Program Studi');
+  const availableProdi = useMemo(() => prodiList.filter((item) => item.status === 'Aktif' && item.nama.trim()), [prodiList]);
+  const [prodi, setProdi] = useState('');
+  const [mataKuliahTerkait, setMataKuliahTerkait] = useState<string[]>([]);
+  useEffect(() => {
+    if (availableProdi.length > 0 && !availableProdi.some((item) => item.nama === prodi)) {
+      setProdi(availableProdi[0].nama);
+    }
+  }, [availableProdi, prodi]);
   const [tahunTerbit, setTahunTerbit] = useState('2026');
   const [deskripsi, setDeskripsi] = useState('');
   const [fileName, setFileName] = useState('');
@@ -107,8 +118,9 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
   const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1.8 * 1024 * 1024) {
-      setStatusMessage('Ukuran file maksimal 1.8 MB.');
+    if (file.size > 50 * 1024 * 1024) {
+      setStatusMessage('Ukuran file maksimal 50 MB.');
+      e.target.value = '';
       return;
     }
     setFileName(file.name);
@@ -143,6 +155,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
           penulis,
           kategori,
           prodi,
+          mataKuliahTerkait,
           tahunTerbit: Number(tahunTerbit) || 2026,
           deskripsi,
           fileName: fileName || `${judul.toLowerCase().replace(/\s+/g, '_')}.txt`,
@@ -161,6 +174,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
       setContentBody('');
       setFileBase64(undefined);
       setMimeType(undefined);
+      setMataKuliahTerkait([]);
       await onRefresh();
       setStatusMessage('Koleksi baru berhasil ditambahkan ke Perpustakaan Online.');
     } catch (err) {
@@ -270,6 +284,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
                   Penulis: <span className="font-medium text-slate-800">{item.penulis}</span> ·{' '}
                   {item.prodi}
                 </p>
+                {item.mataKuliahTerkait?.length ? <p className="text-xs text-emerald-700">Mata kuliah terkait: {item.mataKuliahTerkait.join(', ')}</p> : null}
                 <p className="text-sm text-slate-600 line-clamp-2">{item.deskripsi}</p>
               </div>
 
@@ -430,19 +445,9 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
                     onChange={(e) => setProdi(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
                   >
-                    <option value="Semua Program Studi">Semua Program Studi</option>
-                    <option value="Pendidikan Agama Islam (PAI)">
-                      Pendidikan Agama Islam (PAI)
-                    </option>
-                    <option value="Manajemen Pendidikan Islam (MPI)">
-                      Manajemen Pendidikan Islam (MPI)
-                    </option>
-                    <option value="Pendidikan Guru Madrasah Ibtidaiyah (PGMI)">
-                      Pendidikan Guru Madrasah Ibtidaiyah (PGMI)
-                    </option>
-                    <option value="Pendidikan Islam Anak Usia Dini (PIAUD)">
-                      Pendidikan Islam Anak Usia Dini (PIAUD)
-                    </option>
+    {availableProdi.map((item) => (
+                      <option key={item.id} value={item.nama}>{item.nama}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -459,8 +464,23 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
               </div>
 
               <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Mata Kuliah Terkait</label>
+                <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 p-3 space-y-2">
+                  {courses.filter((course) => !prodi || course.prodi === prodi).length === 0 ? (
+                    <p className="text-xs text-slate-500">Belum ada mata kuliah terdaftar untuk program studi ini.</p>
+                  ) : courses.filter((course) => !prodi || course.prodi === prodi).map((course) => (
+                    <label key={course.id} className="flex items-center gap-2 text-xs text-slate-700">
+                      <input type="checkbox" checked={mataKuliahTerkait.includes(course.nama)} onChange={(e) => setMataKuliahTerkait((current) => e.target.checked ? [...current, course.nama] : current.filter((name) => name !== course.nama))} />
+                      <span>{course.kode} — {course.nama}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">Pilih satu atau lebih mata kuliah yang relevan dengan buku atau materi.</p>
+              </div>
+
+              <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Pilih Berkas Lokal (PDF/DOCX/TXT, maks 1.8 MB — Opsional)
+                  Pilih Berkas Lokal (PDF/DOCX/TXT, maks 50 MB — Opsional)
                 </label>
                 <input
                   type="file"
