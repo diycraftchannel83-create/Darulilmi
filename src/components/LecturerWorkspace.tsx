@@ -187,10 +187,20 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
     setScoreDrafts(nextDrafts);
   }, [selectedCourseId, enrolledStudentsForCourse.length, grades]);
 
-  const pendingKrs = krsList.filter((k) => k.status === 'menunggu_pa');
   const adviseeStudents = lecturer
     ? students.filter((s) => s.dosenPaId === lecturer.id)
     : students;
+  const adviseeStudentIds = new Set(adviseeStudents.map((student) => student.id));
+  const pendingKrs = krsList.filter(
+    (k) => k.status === 'menunggu_pa' && adviseeStudentIds.has(k.studentId)
+  );
+  const approvedKrs = krsList
+    .filter((k) => k.status === 'disetujui' && adviseeStudentIds.has(k.studentId))
+    .sort((a, b) => {
+      const dateA = new Date(a.validatedAt || a.submittedAt || 0).getTime();
+      const dateB = new Date(b.validatedAt || b.submittedAt || 0).getTime();
+      return dateB - dateA;
+    });
 
   const handlePrintKrs = (krs: KrsRecord) => {
     const student = students.find((item) => item.id === krs.studentId);
@@ -568,6 +578,77 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
               ))}
             </div>
           )}
+
+          <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">KRS yang Sudah Disetujui</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Riwayat KRS mahasiswa bimbingan yang telah mendapat persetujuan Dosen PA.
+                </p>
+              </div>
+              <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                {approvedKrs.length} KRS disetujui
+              </span>
+            </div>
+            {approvedKrs.length === 0 ? (
+              <div className="px-5 py-8 text-center text-sm text-slate-500">
+                Belum ada KRS mahasiswa bimbingan yang disetujui.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
+                    <tr>
+                      <th className="px-4 py-3">Mahasiswa</th>
+                      <th className="px-4 py-3">Semester / Tahun Akademik</th>
+                      <th className="px-4 py-3 text-right">Beban SKS</th>
+                      <th className="px-4 py-3">Tanggal Disetujui</th>
+                      <th className="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {approvedKrs.map((krs) => (
+                      <tr key={krs.id} className="hover:bg-slate-50">
+                        <td className="px-4 py-3">
+                          <span className="block font-mono text-xs text-slate-500">{krs.nim}</span>
+                          <span className="font-semibold text-slate-900">{krs.studentName}</span>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-700">
+                          Semester {krs.semester}<br />
+                          <span className="text-slate-500">{krs.tahunAkademik}</span>
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-emerald-800">
+                          {Number(krs.totalSks ?? 0)} SKS
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600">
+                          {krs.validatedAt
+                            ? new Date(krs.validatedAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })
+                            : 'Tanggal tidak tersedia'}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setViewingKrs(krs)}
+                            className="mr-3 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline"
+                          >
+                            <Eye className="h-3.5 w-3.5" /> Lihat
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePrintKrs(krs)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+                          >
+                            <Printer className="h-3.5 w-3.5" /> Cetak
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </div>
       )}
 
