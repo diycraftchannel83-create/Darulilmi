@@ -20,6 +20,7 @@ import type {
   Lecturer,
   LibraryResource,
   Student,
+  StudyProgram,
   TuitionPayment,
 } from '../types/siakad';
 import {
@@ -50,6 +51,7 @@ interface StudentWorkspaceProps {
   student: Student | null;
   lecturers: Lecturer[];
   courses: Course[];
+  prodiList: StudyProgram[];
   krsList: KrsRecord[];
   grades: GradeRecord[];
   payments: TuitionPayment[];
@@ -77,6 +79,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
   student,
   lecturers,
   courses,
+  prodiList,
   krsList,
   grades,
   payments,
@@ -1140,6 +1143,8 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
       {activeTab === 'perpustakaan' && (
         <OnlineLibraryPanel
           resources={libraryResources}
+          prodiList={prodiList}
+          courses={courses}
           canUpload={false}
           isAdmin={false}
           onRefresh={onRefresh}
