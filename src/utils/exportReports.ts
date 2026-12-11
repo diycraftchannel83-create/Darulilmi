@@ -409,12 +409,18 @@ export async function exportKrsPdf(
     .filter((course): course is Course => Boolean(course));
   const totalSks = selectedCourses.reduce((sum, course) => sum + (Number(course.sks) || 0), 0);
   const dosenPa = lecturers.find((lecturer) => lecturer.id === (safeStudent?.dosenPaId || krs.dosenPaId));
-  const prodi = prodiList.find((item) =>
-    item.nama === (krs.prodi || safeStudent?.prodi)
-  );
-  const ketuaProdi = prodi?.ketuaProdiId
+  const normalizeProdiName = (value: string) => value.trim().toLowerCase().replace(/\s*\(mpi\)\s*$/i, '').replace(/\s+/g, ' ');
+  const targetProdi = krs.prodi || safeStudent?.prodi || '';
+  const prodi = prodiList.find((item) => normalizeProdiName(item.nama) === normalizeProdiName(targetProdi))
+    || (prodiList.length === 1 ? prodiList[0] : undefined);
+  const ketuaById = prodi?.ketuaProdiId
     ? lecturers.find((lecturer) => lecturer.id === prodi.ketuaProdiId)
     : undefined;
+  const ketuaCandidates = lecturers.filter((lecturer) =>
+    /ketua\s*prodi/i.test(lecturer.jabatanFungsional || '') &&
+    normalizeProdiName(lecturer.prodi || '') === normalizeProdiName(prodi?.nama || targetProdi)
+  );
+  const ketuaProdi = ketuaById || (ketuaCandidates.length === 1 ? ketuaCandidates[0] : undefined);
   const lecturerName = (lecturer?: Lecturer) =>
     lecturer ? [lecturer.nama, lecturer.gelar].filter(Boolean).join(', ') : 'Belum ditetapkan';
 
