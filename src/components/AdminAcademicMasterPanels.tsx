@@ -2181,7 +2181,7 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
               <th className="py-3 px-4">NIM & Mahasiswa</th>
-              <th className="py-3 px-4">Prodi / Smt</th>
+              <th className="py-3 px-4">Prodi / Dosen Pengampu</th>
               <th className="py-3 px-4 text-right">IPS Lalu</th>
               <th className="py-3 px-4 text-right">Beban SKS</th>
               <th className="py-3 px-4">Mata Kuliah Diambil</th>
@@ -2199,9 +2199,23 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
             ) : (
               filtered.map((k) => {
                 const courseIds = Array.isArray(k.courseIds) ? k.courseIds : [];
-                const mkNames = courseIds
-                  .map((cid) => safeCourses.find((c) => c.id === cid)?.kode || String(cid))
-                  .join(', ');
+                const resolvedCourses = courseIds
+                  .map((cid) => safeCourses.find((c) => c.id === String(cid) || c.kode === String(cid)))
+                  .filter((course): course is Course => Boolean(course));
+                const mkNames = resolvedCourses.map((course) => course.kode || course.nama).join(', ');
+                const courseLecturers = Array.from(new Set(
+                  resolvedCourses
+                    .map((course) => {
+                      const lecturer = Array.isArray(lecturers)
+                        ? lecturers.find((item) => item.id === course.dosenId)
+                        : undefined;
+                      return lecturer ? lecturer.nama + (lecturer.gelar ? ', ' + lecturer.gelar : '') : '';
+                    })
+                    .filter(Boolean)
+                ));
+                const lecturerNames = courseLecturers.length
+                  ? courseLecturers.join(', ')
+                  : 'Belum ditentukan';
                 const stuObj = safeStudents.find((s) => s.id === k.studentId);
                 return (
                   <tr key={k.id} className="hover:bg-slate-50">
@@ -2221,9 +2235,7 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
                     </td>
                     <td className="py-3 px-4 text-xs">
                       <span className="text-slate-700 block">{String(k.prodi ?? '-')}</span>
-                      <span className="text-slate-500">
-                        Smt {k.semester ?? '-'} · {k.tahunAkademik ?? '-'}
-                      </span>
+                      <span className="text-slate-600 block mt-1">{lecturerNames}</span>
                     </td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
                       {((Number(k.ipsSebelumnya ?? 0) || 0).toFixed(2))}
