@@ -383,6 +383,7 @@ export default function App() {
             student={studentProfile}
             lecturers={lecturers}
             courses={courses}
+            prodiList={prodiList}
             krsList={krsList}
             grades={grades}
             payments={payments}
@@ -399,6 +400,7 @@ export default function App() {
             userName={user.name}
             lecturer={lecturerProfile}
             courses={courses}
+            prodiList={prodiList}
             students={students}
             krsList={krsList}
             grades={grades}
