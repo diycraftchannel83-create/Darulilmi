@@ -49,9 +49,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   if (target.type === 'student') {
     const s = target.student;
-    const assignedDosenPaId = String(s.dosenPaId ?? '').trim();
+    // Nilai dosenPaId pada data mahasiswa dapat berupa ID profil dosen,
+    // ID akun pengguna, atau NIDN (tergantung versi data saat penugasan dibuat).
+    // Cocokkan ketiganya agar informasi PA tetap tampil untuk semua dosen yang
+    // membuka profil mahasiswa, bukan hanya untuk akun dosen PA terkait.
+    const assignedDosenPaId = String(s.dosenPaId ?? '').trim().toLowerCase();
     const dosenPa =
-      lecturers.find((l) => String(l.id ?? '').trim() === assignedDosenPaId) ||
+      lecturers.find((l) =>
+        [l.id, l.userId, l.nidn]
+          .some((value) => String(value ?? '').trim().toLowerCase() === assignedDosenPaId)
+      ) ||
       (() => {
         // Data lama mungkin belum menyimpan dosenPaId. Gunakan fallback hanya jika
         // tepat satu dosen aktif ditandai sebagai Dosen PA agar tidak salah menunjuk.
