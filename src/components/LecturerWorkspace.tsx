@@ -220,11 +220,14 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
     });
   }, [lecturer, students, krsList]);
   const adviseeStudentIds = new Set(adviseeStudents.map((student) => student.id));
-  const pendingKrs = krsList.filter(
-    (k) => k.status === 'menunggu_pa' && adviseeStudentIds.has(k.studentId)
-  );
+  // Semua dosen dapat melihat seluruh KRS. Daftar pending milik PA tetap dipisahkan
+  // agar hitungan validasi massal hanya mencakup mahasiswa bimbingan dosen yang login.
+  const visiblePendingKrs = krsList
+    .filter((k) => k.status === 'menunggu_pa')
+    .sort((a, b) => new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime());
+  const pendingKrs = visiblePendingKrs.filter((k) => adviseeStudentIds.has(k.studentId));
   const approvedKrs = krsList
-    .filter((k) => k.status === 'disetujui' && adviseeStudentIds.has(k.studentId))
+    .filter((k) => k.status === 'disetujui')
     .sort((a, b) => {
       const dateA = new Date(a.validatedAt || a.submittedAt || 0).getTime();
       const dateB = new Date(b.validatedAt || b.submittedAt || 0).getTime();
@@ -483,11 +486,10 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
               <h1 className="text-xl font-bold text-slate-900">
-                Validasi KRS Mahasiswa Bimbingan PA
+                Daftar KRS Mahasiswa
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                Sistem memvalidasi batas SKS sesuai IPS lalu, bentrok jadwal, kuota kelas, dan
-                status pembayaran UKT.
+                Semua dosen dapat melihat pengajuan dan riwayat KRS mahasiswa. Persetujuan atau penolakan tetap hanya dapat dilakukan oleh Dosen PA yang ditugaskan.
               </p>
             </div>
             <button
@@ -509,16 +511,18 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
             </div>
           )}
 
-          {pendingKrs.length === 0 ? (
+          {visiblePendingKrs.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
               <ClipboardCheck className="w-8 h-8 text-slate-400 mx-auto" />
               <p className="mt-2 text-sm text-slate-600">
-                Belum ada pengajuan KRS yang menunggu persetujuan Anda.
+                Belum ada pengajuan KRS mahasiswa yang menunggu persetujuan.
               </p>
             </div>
           ) : (
             <div className="space-y-4">
-              {pendingKrs.map((krs) => (
+              {visiblePendingKrs.map((krs) => {
+                const canValidateKrs = adviseeStudentIds.has(krs.studentId);
+                return (
                 <div
                   key={krs.id}
                   className="bg-white border border-slate-200 rounded-xl p-5 space-y-4"
@@ -594,38 +598,47 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
                   </div>
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                    <input
-                      type="text"
-                      value={paNotes[krs.id] ?? krs.catatanPA}
-                      onChange={(e) =>
-                        setPaNotes((prev) => ({ ...prev, [krs.id]: e.target.value }))
-                      }
-                      placeholder="Catatan Dosen PA..."
-                      className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                    />
+                    {canValidateKrs ? (
+                      <input
+                        type="text"
+                        value={paNotes[krs.id] ?? krs.catatanPA}
+                        onChange={(e) =>
+                          setPaNotes((prev) => ({ ...prev, [krs.id]: e.target.value }))
+                        }
+                        placeholder="Catatan Dosen PA..."
+                        className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                      />
+                    ) : (
+                      <p className="flex-1 text-xs text-slate-500">Mode lihat saja — KRS ini bukan mahasiswa bimbingan PA Anda.</p>
+                    )}
                     <div className="flex items-center gap-2 shrink-0">
                       <button type="button" onClick={() => setViewingKrs(krs)} title="Lihat rincian mata kuliah yang diajukan mahasiswa" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-sky-700 text-white text-xs font-bold shadow-sm hover:bg-sky-800 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-1 whitespace-nowrap"><Eye className="w-4 h-4" /> Lihat KRS</button>
                       <button type="button" onClick={() => handlePrintKrs(krs)} title="Cetak KRS ukuran A4" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold shadow-sm hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 whitespace-nowrap"><Printer className="w-4 h-4" /> Cetak KRS</button>
-                      <button
-                        type="button"
-                        onClick={() => handleManualValidate(krs.id, 'disetujui')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Setujui
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleManualValidate(krs.id, 'ditolak')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                        Tolak
-                      </button>
+                      {canValidateKrs && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleManualValidate(krs.id, 'disetujui')}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Setujui
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleManualValidate(krs.id, 'ditolak')}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            Tolak
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -634,7 +647,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
               <div>
                 <h2 className="text-base font-bold text-slate-900">KRS yang Sudah Disetujui</h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Riwayat KRS mahasiswa bimbingan yang telah mendapat persetujuan Dosen PA.
+                  Riwayat seluruh KRS mahasiswa yang telah mendapat persetujuan Dosen PA.
                 </p>
               </div>
               <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
@@ -643,7 +656,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
             </div>
             {approvedKrs.length === 0 ? (
               <div className="px-5 py-8 text-center text-sm text-slate-500">
-                Belum ada KRS mahasiswa bimbingan yang disetujui.
+                Belum ada KRS mahasiswa yang disetujui.
               </div>
             ) : (
               <div className="overflow-x-auto">
