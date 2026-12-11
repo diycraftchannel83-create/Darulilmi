@@ -43,6 +43,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('Semua');
   const [previewItem, setPreviewItem] = useState<LibraryResource | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [editingResourceId, setEditingResourceId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -149,13 +150,38 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
     reader.readAsDataURL(file);
   };
 
+  const openEdit = (item: LibraryResource) => {
+    setEditingResourceId(item.id);
+    setJudul(item.judul || '');
+    setPenulis(item.penulis || '');
+    setKategori(item.kategori);
+    setProdi(item.prodi || '');
+    setMataKuliahTerkait(item.mataKuliahTerkait || []);
+    setTahunTerbit(String(item.tahunTerbit || 2026));
+    setDeskripsi(item.deskripsi || '');
+    setFileName(item.fileName || '');
+    setFileType(item.fileType || 'PDF');
+    setFileSizeLabel(item.fileSizeLabel || '');
+    setContentBody(item.contentBody || '');
+    setFileBase64(undefined);
+    setMimeType(undefined);
+    setUploadOpen(true);
+  };
+
+  const resetForm = () => {
+    setEditingResourceId(null); setJudul(''); setPenulis(''); setKategori('Modul Kuliah');
+    setProdi(availableProdi[0]?.nama || ''); setMataKuliahTerkait([]); setTahunTerbit('2026');
+    setDeskripsi(''); setFileName(''); setFileType('PDF'); setFileSizeLabel('250 KB');
+    setContentBody(''); setFileBase64(undefined); setMimeType(undefined);
+  };
+
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setStatusMessage(null);
     try {
-      await apiFetch('/api/library', {
-        method: 'POST',
+      await apiFetch(editingResourceId ? `/api/library/${editingResourceId}` : '/api/library', {
+        method: editingResourceId ? 'PUT' : 'POST',
         body: JSON.stringify({
           judul,
           penulis,
@@ -172,17 +198,11 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
           mimeType,
         }),
       });
+      const wasEditing = Boolean(editingResourceId);
       setUploadOpen(false);
-      setJudul('');
-      setPenulis('');
-      setDeskripsi('');
-      setFileName('');
-      setContentBody('');
-      setFileBase64(undefined);
-      setMimeType(undefined);
-      setMataKuliahTerkait([]);
+      resetForm();
       await onRefresh();
-      setStatusMessage('Koleksi baru berhasil ditambahkan ke Perpustakaan Online.');
+      setStatusMessage(wasEditing ? 'Data koleksi perpustakaan berhasil diperbarui.' : 'Koleksi baru berhasil ditambahkan ke Perpustakaan Online.');
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Gagal mengunggah dokumen.');
     } finally {
@@ -317,6 +337,11 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
                     <Download className="w-3.5 h-3.5" />
                     {downloadingId === item.id ? 'Mengunduh...' : 'Unduh File'}
                   </button>
+                  {canUpload && (
+                    <button type="button" onClick={() => openEdit(item)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold" title="Edit Koleksi">
+                      <FileText className="w-3.5 h-3.5" /> Edit
+                    </button>
+                  )}
                   {isAdmin && (
                     <button
                       type="button"
@@ -390,11 +415,11 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
             <div className="px-6 py-4 bg-emerald-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Upload className="w-4 h-4" />
-                <h3 className="text-base font-bold">Unggah Koleksi Perpustakaan Online</h3>
+                <h3 className="text-base font-bold">{editingResourceId ? 'Edit Koleksi Perpustakaan Online' : 'Unggah Koleksi Perpustakaan Online'}</h3>
               </div>
               <button
                 type="button"
-                onClick={() => setUploadOpen(false)}
+                onClick={() => { setUploadOpen(false); resetForm(); }}
                 className="p-1 rounded-lg hover:bg-emerald-800"
               >
                 <X className="w-5 h-5" />
@@ -474,7 +499,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
                 <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 p-3 space-y-2">
                   {safeCourses.filter((course) => !prodi || course.prodi === prodi).length === 0 ? (
                     <p className="text-xs text-slate-500">Belum ada mata kuliah terdaftar untuk program studi ini.</p>
-                  ) : courses.filter((course) => !prodi || course.prodi === prodi).map((course) => (
+                  ) : safeCourses.filter((course) => !prodi || course.prodi === prodi).map((course) => (
                     <label key={course.id} className="flex items-center gap-2 text-xs text-slate-700">
                       <input type="checkbox" checked={mataKuliahTerkait.includes(course.nama)} onChange={(e) => setMataKuliahTerkait((current) => e.target.checked ? [...current, course.nama] : current.filter((name) => name !== course.nama))} />
                       <span>{course.kode} — {course.nama}</span>
@@ -539,7 +564,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
                   disabled={saving}
                   className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
                 >
-                  {saving ? 'Menyimpan...' : 'Simpan ke Perpustakaan'}
+                  {saving ? 'Menyimpan...' : editingResourceId ? 'Simpan Perubahan' : 'Simpan ke Perpustakaan'}
                 </button>
               </div>
             </form>
