@@ -150,6 +150,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     totalDosen: 0,
     totalMataKuliah: 0,
     rataRataIpk: 0,
+    krsDiajukan: 0,
     krsDisetujui: 0,
     krsMenunggu: 0,
     krsDitolak: 0,
@@ -997,10 +998,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             <div className="bg-white border border-slate-200 rounded-xl p-5">
               <p className="text-xs text-slate-500">Status KRS Semester Aktif</p>
               <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900">
-                {safeOverview.krsDisetujui} Disetujui
+                {Number(safeOverview.krsDiajukan ?? 0)} Diajukan
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                {safeOverview.krsMenunggu} Menunggu PA · {safeOverview.krsDitolak} Ditolak
+                {safeOverview.krsDisetujui} Disetujui · {safeOverview.krsMenunggu} Menunggu PA · {safeOverview.krsDitolak} Ditolak
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-5">
