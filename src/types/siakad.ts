@@ -294,6 +294,7 @@ export interface AcademicSummaryReport {
     totalDosen: number;
     totalMataKuliah: number;
     rataRataIpk: number;
+    krsDiajukan: number;
     krsDisetujui: number;
     krsMenunggu: number;
     krsDitolak: number;
