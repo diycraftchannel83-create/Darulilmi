@@ -130,7 +130,11 @@ if($path==='/reports/generate' && $method==='POST') {
     $title='Laporan Kartu Rencana Studi';
     $scoped=array_values(array_filter($krsList,static fn($x)=>is_array($x)&&isset($studentScope[(string)($x['studentId']??'')])));
     usort($scoped,static fn($a,$b)=>strcmp((string)($b['submittedAt']??''),(string)($a['submittedAt']??'')));
-    if($role==='mahasiswa'&&$scoped) $scoped=[$scoped[0]];
+    $requestedKrsId=trim((string)($b['krsId']??''));
+    if($requestedKrsId!=='') {
+      $scoped=array_values(array_filter($scoped,static fn($x)=>(string)($x['id']??'')===$requestedKrsId));
+      if(!$scoped) out(['error'=>'KRS tidak ditemukan atau akun Anda tidak memiliki hak untuk mencetak KRS ini.'],403);
+    } elseif($role==='mahasiswa'&&$scoped) $scoped=[$scoped[0]];
     $headers=['NIM','Nama Mahasiswa','Semester','Tahun Akademik','Total SKS','Status KRS','Dosen PA'];
     foreach($scoped as $k) {
       $stu=$studentScope[(string)($k['studentId']??'')]??[];
