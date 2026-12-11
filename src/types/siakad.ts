@@ -117,6 +117,7 @@ export interface LibraryResource {
   penulis: string;
   kategori: 'Buku Ajar' | 'Jurnal Ilmiah' | 'Modul Kuliah' | 'Skripsi & Karya Ilmiah' | 'Panduan Akademik';
   prodi: string;
+  mataKuliahTerkait?: string[];
   tahunTerbit: number;
   deskripsi: string;
   fileName: string;
