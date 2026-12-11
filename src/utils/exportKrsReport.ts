@@ -158,8 +158,22 @@ export async function exportMasterKrsReportPdf(report: {
     (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ??
     startY + 22;
 
+  // Status KRS ditampilkan di bawah identitas semester, rata kanan.
+  const rawStatus = String(f.statusKrs || '').trim();
+  const normalizedStatus = rawStatus.toLowerCase().replace(/[_-]+/g, ' ');
+  const displayStatus = /disetujui|disetuj|approved|accepted/.test(normalizedStatus)
+    ? 'Disetujui Dosen PA'
+    : /diajukan|diajuk|submitted|pending|menunggu/.test(normalizedStatus)
+      ? 'Diajukan'
+      : rawStatus || 'Belum Diajukan';
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Status KRS: ' + displayStatus, 196, infoY + 4, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+
   autoTable(doc, {
-    startY: infoY + 4,
+    startY: infoY + 9,
     head: [['No.', 'Kode MK', 'Nama Mata Kuliah', 'Nama Dosen', 'Jadwal Kuliah', 'SKS']],
     body: report.rows.map((row, index) => [
       String(row.nomor ?? index + 1),
