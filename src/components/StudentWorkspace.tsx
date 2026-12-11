@@ -12,6 +12,7 @@ import {
   User,
 } from 'lucide-react';
 import React, { useMemo, useRef, useState } from 'react';
+import campusLogo from '../assets/images/logo.png';
 import type {
   CascadingAddress,
   Course,
@@ -384,7 +385,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
               <div className="absolute -right-10 -top-16 h-48 w-48 rounded-full border-[18px] border-white/10" />
               <div className="absolute -right-2 -bottom-24 h-48 w-48 rounded-full border-[14px] border-white/10" />
               <div className="relative flex items-center gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/30 bg-white/15 text-xl font-black tracking-tight">DI</div>
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/30 bg-white p-1.5 shadow-sm"><img src={campusLogo} alt="Logo STIT Darul Ilmi" className="h-full w-full object-contain" /></div>
                 <div className="min-w-0">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-100">Kartu Tanda Mahasiswa</p>
                   <h2 className="mt-1 text-lg font-extrabold leading-tight">STIT DARUL ILMI</h2>
