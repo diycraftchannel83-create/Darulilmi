@@ -25,7 +25,7 @@ import type {
   StudyProgram,
 } from '../types/siakad';
 import { calculateGradeMetrics } from '../utils/academicLogic';
-import { exportKrsPdf } from '../utils/exportReports';
+import { exportKrsUsingActiveTemplate } from './ReportCenterPanel';
 import { apiFetch } from '../utils/apiClient';
 import { CascadingAddressInput } from './CascadingAddressInput';
 import { OnlineLibraryPanel } from './OnlineLibraryPanel';
@@ -205,9 +205,8 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
     });
 
   const handlePrintKrs = (krs: KrsRecord) => {
-    const student = students.find((item) => item.id === krs.studentId);
-    void exportKrsPdf(krs, student, courses, lecturers, prodiList).catch((error) => {
-      window.alert(error instanceof Error ? `Gagal membuat PDF KRS: ${error.message}` : 'Gagal membuat PDF KRS.');
+    void exportKrsUsingActiveTemplate(krs.id).catch((error) => {
+      window.alert(error instanceof Error ? `Gagal mencetak KRS menggunakan template aktif: ${error.message}` : 'Gagal mencetak KRS menggunakan template aktif.');
     });
   };
 
