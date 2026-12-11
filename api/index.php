@@ -162,6 +162,14 @@ if($path==='/reports/generate' && $method==='POST') {
     )) $studentScope[(string)$item['id']]=$item;
   } else foreach($students as $item) if(is_array($item)&&isAvailableProdi($item['prodi']??'')) $studentScope[(string)$item['id']]=$item;
 
+  // Untuk laporan KRS, semua dosen boleh mencetak KRS mahasiswa MPI,
+  // tanpa memperluas cakupan laporan akademik lain atau hak persetujuan PA.
+  $krsStudentScope=$studentScope;
+  if($role==='dosen') {
+    $krsStudentScope=[];
+    foreach($students as $item) if(is_array($item)&&isAvailableProdi($item['prodi']??'')) $krsStudentScope[(string)$item['id']]=$item;
+  }
+
   $rows=[]; $headers=[]; $title='Laporan Akademik'; $fields=[
     'namaKampus'=>'STIT Darul Ilmi Tasikmalaya',
     'tanggalCetak'=>date('d-m-Y H:i'),
@@ -171,7 +179,7 @@ if($path==='/reports/generate' && $method==='POST') {
   ];
   if($type==='krs') {
     $title='Laporan Kartu Rencana Studi';
-    $scoped=array_values(array_filter($krsList,static fn($x)=>is_array($x)&&isset($studentScope[(string)($x['studentId']??'')])));
+    $scoped=array_values(array_filter($krsList,static fn($x)=>is_array($x)&&isset($krsStudentScope[(string)($x['studentId']??'')])));
     usort($scoped,static fn($a,$b)=>strcmp((string)($b['submittedAt']??''),(string)($a['submittedAt']??'')));
     $requestedKrsId=trim((string)($b['krsId']??''));
     if($requestedKrsId!=='') {
@@ -180,12 +188,12 @@ if($path==='/reports/generate' && $method==='POST') {
     } elseif($role==='mahasiswa'&&$scoped) $scoped=[$scoped[0]];
     $headers=['NIM','Nama Mahasiswa','Semester','Tahun Akademik','Total SKS','Status KRS','Dosen PA'];
     foreach($scoped as $k) {
-      $stu=$studentScope[(string)($k['studentId']??'')]??[];
+      $stu=$krsStudentScope[(string)($k['studentId']??'')]??[];
       $paName='Belum ditetapkan';
       foreach($lecturers as $lec) if(($lec['id']??'')===($k['dosenPaId']??$stu['dosenPaId']??'')) {$paName=(string)($lec['nama']??'-');break;}
       $rows[]=['nim'=>(string)($k['nim']??$stu['nim']??''),'nama'=>(string)($k['studentName']??$stu['nama']??''),'semester'=>(string)($k['semester']??''),'tahunAkademik'=>(string)($k['tahunAkademik']??''),'totalSks'=>(int)($k['totalSks']??0),'status'=>(string)($k['status']??''),'dosenPa'=>$paName];
     }
-    $first=$scoped[0]??[]; $stu=$studentScope[(string)($first['studentId']??'')]??[];
+    $first=$scoped[0]??[]; $stu=$krsStudentScope[(string)($first['studentId']??'')]??[];
     $fields+=['nim'=>(string)($first['nim']??$stu['nim']??''),'namaMahasiswa'=>(string)($first['studentName']??$stu['nama']??''),'prodi'=>(string)($first['prodi']??$stu['prodi']??''),'semester'=>(string)($first['semester']??$stu['semesterAktif']??''),'totalSks'=>(int)($first['totalSks']??0),'statusKrs'=>(string)($first['status']??'Belum Mengisi')];
     if($first) {
       $courseRows=[];
@@ -322,13 +330,17 @@ if($path==='/reports/generate' && $method==='POST') {
     ))$scope[(string)$x['id']]=$x;
   }
   else foreach($students as $x)if(is_array($x)&&isAvailableProdi($x['prodi']??''))$scope[(string)$x['id']]=$x;
+  // Semua dosen boleh membuat/ mencetak laporan KRS seluruh mahasiswa MPI.
+  // Cakupan laporan selain KRS tetap mengikuti mahasiswa bimbingan PA.
+  $krsScope=$scope;
+  if($role==='dosen'){$krsScope=[];foreach($students as $x)if(is_array($x)&&isAvailableProdi($x['prodi']??''))$krsScope[(string)$x['id']]=$x;}
   $rows=[];$headers=[];$title='Laporan Akademik';
   $fields=['namaKampus'=>'STIT Darul Ilmi Tasikmalaya','tanggalCetak'=>date('d-m-Y H:i'),'tahunAkademik'=>(string)($d['tahunAkademikAktif']??'-'),'namaPengguna'=>(string)($u['name']??'-'),'peran'=>$role];
   if($type==='krs'){
-    $title='Laporan Kartu Rencana Studi';$list=array_values(array_filter($krsList,static fn($x)=>is_array($x)&&isset($scope[(string)($x['studentId']??'')])));
+    $title='Laporan Kartu Rencana Studi';$list=array_values(array_filter($krsList,static fn($x)=>is_array($x)&&isset($krsScope[(string)($x['studentId']??'')])));
     usort($list,static fn($a,$b)=>strcmp((string)($b['submittedAt']??''),(string)($a['submittedAt']??'')));if($role==='mahasiswa'&&$list)$list=[$list[0]];
     $headers=['NIM','Nama Mahasiswa','Semester','Tahun Akademik','Total SKS','Status KRS','Dosen PA'];
-    foreach($list as $k){$stu=$scope[(string)($k['studentId']??'')]??[];$pa='Belum ditetapkan';foreach($lecturers as $l)if(($l['id']??'')===($k['dosenPaId']??$stu['dosenPaId']??'')){$pa=(string)($l['nama']??'-');break;}
+    foreach($list as $k){$stu=$krsScope[(string)($k['studentId']??'')]??[];$pa='Belum ditetapkan';foreach($lecturers as $l)if(($l['id']??'')===($k['dosenPaId']??$stu['dosenPaId']??'')){$pa=(string)($l['nama']??'-');break;}
       $rows[]=['nim'=>(string)($k['nim']??$stu['nim']??''),'nama'=>(string)($k['studentName']??$stu['nama']??''),'semester'=>(int)($k['semester']??0),'tahunAkademik'=>(string)($k['tahunAkademik']??''),'totalSks'=>(int)($k['totalSks']??0),'status'=>(string)($k['status']??''),'dosenPa'=>$pa];}
     $first=$list[0]??[];$stu=$scope[(string)($first['studentId']??'')]??[];
     $fields+=['nim'=>(string)($first['nim']??$stu['nim']??''),'namaMahasiswa'=>(string)($first['studentName']??$stu['nama']??''),'prodi'=>(string)($first['prodi']??$stu['prodi']??''),'semester'=>(string)($first['semester']??$stu['semesterAktif']??''),'totalSks'=>(int)($first['totalSks']??0),'statusKrs'=>(string)($first['status']??'Belum Mengisi')];
