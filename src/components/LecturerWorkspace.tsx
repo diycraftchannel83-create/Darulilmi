@@ -2,6 +2,7 @@ import {
   Camera,
   CheckCircle2,
   ClipboardCheck,
+  Eye,
   GraduationCap,
   MapPin,
   Save,
@@ -107,6 +108,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
   const [paNotes, setPaNotes] = useState<Record<string, string>>({});
   const [batchBusy, setBatchBusy] = useState(false);
   const [krsFeedback, setKrsFeedback] = useState('');
+  const [viewingKrs, setViewingKrs] = useState<KrsRecord | null>(null);
 
   // Profile, personal info, bottom-up address & SMA-S3 Education History
   const [jenisKelamin, setJenisKelamin] = useState<'Laki-laki' | 'Perempuan'>(
@@ -531,9 +533,10 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
                       className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-700"
                     />
                     <div className="flex items-center gap-2 shrink-0">
+                      <button type="button" onClick={() => setViewingKrs(krs)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"><Eye className="w-3.5 h-3.5" /> View KRS</button>
                       <button
                         type="button"
-                        onClick={() => handleManualValidate(krs.id, 'disetujui')}
+                        onClick={() => handleManualValidate(krs.id, 'disetujui')
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1083,6 +1086,32 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
             </button>
           </div>
         </form>
+      )}
+      {viewingKrs && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="krs-view-title" onClick={(e) => { if (e.target === e.currentTarget) setViewingKrs(null); }}>
+          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4"><div><h2 id="krs-view-title" className="text-lg font-bold text-slate-900">Detail Pengajuan KRS</h2><p className="text-xs text-slate-500">{viewingKrs.studentName} · {viewingKrs.nim}</p></div><button type="button" onClick={() => setViewingKrs(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Tutup"><XCircle className="h-5 w-5" /></button></div>
+            <div className="space-y-5 p-5">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-lg bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Program Studi</p><p className="text-sm font-semibold">{viewingKrs.prodi}</p></div>
+                <div className="rounded-lg bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Semester</p><p className="text-sm font-semibold">{viewingKrs.semester}</p></div>
+                <div className="rounded-lg bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Tahun Akademik</p><p className="text-sm font-semibold">{viewingKrs.tahunAkademik || '-'}</p></div>
+                <div className="rounded-lg bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Total SKS</p><p className="text-sm font-semibold">{viewingKrs.totalSks} SKS</p></div>
+              </div>
+              <section><h3 className="mb-2 text-sm font-bold">Mata Kuliah yang Diajukan</h3><div className="overflow-x-auto rounded-lg border border-slate-200"><table className="w-full min-w-[560px] text-left text-xs"><thead className="bg-slate-50"><tr><th className="px-3 py-2">Kode</th><th className="px-3 py-2">Mata Kuliah</th><th className="px-3 py-2">SKS</th><th className="px-3 py-2">Jadwal</th><th className="px-3 py-2">Ruang</th></tr></thead><tbody className="divide-y divide-slate-100">
+                {(Array.isArray(viewingKrs.courseIds) ? viewingKrs.courseIds : []).map((courseId) => { const course = courses.find((item) => item.id === courseId); return <tr key={courseId}><td className="px-3 py-2 font-mono">{course?.kode || '-'}</td><td className="px-3 py-2">{course?.nama || 'Mata kuliah tidak ditemukan'}</td><td className="px-3 py-2">{course?.sks ?? '-'}</td><td className="px-3 py-2">{course ? course.hari + ', ' + course.jamMulai + '–' + course.jamSelesai : '-'}</td><td className="px-3 py-2">{course?.ruang || '-'}</td></tr>; })}
+                {(!Array.isArray(viewingKrs.courseIds) || viewingKrs.courseIds.length === 0) && <tr><td colSpan={5} className="px-3 py-5 text-center">Tidak ada data mata kuliah.</td></tr>}
+              </tbody></table></div></section>
+              <section><h3 className="mb-2 text-sm font-bold">Hasil Pemeriksaan Sistem</h3><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {(Array.isArray(viewingKrs.validationChecks) ? viewingKrs.validationChecks : []).map((check) => <div key={check.code} className={check.passed ? 'rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs' : 'rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs'}><p className="font-semibold">{check.label}</p><p className="mt-1">{check.detail}</p></div>)}
+                {(!Array.isArray(viewingKrs.validationChecks) || viewingKrs.validationChecks.length === 0) && <p className="text-xs text-slate-500">Belum tersedia rincian pemeriksaan otomatis.</p>}
+              </div></section>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><div className="text-xs"><span className="text-slate-500">IPS sebelumnya</span><p className="font-semibold">{Number(viewingKrs.ipsSebelumnya || 0).toFixed(2)}</p></div><div className="text-xs"><span className="text-slate-500">Batas SKS</span><p className="font-semibold">{viewingKrs.maxSksAllowed} SKS</p></div><div className="text-xs"><span className="text-slate-500">Tanggal pengajuan</span><p className="font-semibold">{viewingKrs.submittedAt ? new Date(viewingKrs.submittedAt).toLocaleString('id-ID') : '-'}</p></div></div>
+              {viewingKrs.catatanPA && <div className="rounded-lg border border-slate-200 p-3 text-xs"><p className="font-semibold">Catatan PA</p><p>{viewingKrs.catatanPA}</p></div>}
+            </div>
+            <div className="flex justify-end border-t border-slate-200 px-5 py-4"><button type="button" onClick={() => setViewingKrs(null)} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Tutup</button></div>
+          </div>
+        </div>
       )}
     </div>
   );
