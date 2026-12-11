@@ -1964,24 +1964,29 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return krsList.filter((k) => {
-      const sOk = statusFilter === 'semua' || k.status === statusFilter;
+    const rows = Array.isArray(krsList) ? krsList : [];
+    return rows.filter((k) => {
+      if (!k || typeof k !== 'object') return false;
+      const sOk = statusFilter === 'semua' || String(k.status ?? '') === statusFilter;
       const qOk =
         !q ||
-        k.nim.toLowerCase().includes(q) ||
-        k.studentName.toLowerCase().includes(q) ||
-        k.prodi.toLowerCase().includes(q);
+        String(k.nim ?? '').toLowerCase().includes(q) ||
+        String(k.studentName ?? '').toLowerCase().includes(q) ||
+        String(k.prodi ?? '').toLowerCase().includes(q);
       return sOk && qOk;
     });
   }, [krsList, search, statusFilter]);
 
-  const pendingCount = krsList.filter((k) => k.status === 'menunggu_pa').length;
+  const safeKrsList = Array.isArray(krsList) ? krsList.filter((k) => k && typeof k === 'object') : [];
+  const safeStudents = Array.isArray(students) ? students : [];
+  const safeCourses = Array.isArray(courses) ? courses : [];
+  const pendingCount = safeKrsList.filter((k) => k.status === 'menunggu_pa').length;
 
-  const selectedStudent = students.find((s) => s.id === krsStuId) || students[0];
+  const selectedStudent = safeStudents.find((s) => s.id === krsStuId) || safeStudents[0];
   const { maxSks, ruleLabel } = selectedStudent
     ? getMaxSksByIps(selectedStudent.ipsSebelumnya, krsSemester)
     : { maxSks: 24, ruleLabel: 'Maks. 24 SKS' };
-  const selectedCourses = courses.filter((c) => krsCourseIds.includes(c.id));
+  const selectedCourses = safeCourses.filter((c) => krsCourseIds.includes(c.id));
   const totalSelectedSks = selectedCourses.reduce((sum, c) => sum + c.sks, 0);
   const scheduleConflicts = findScheduleConflicts(selectedCourses);
 
@@ -1992,11 +1997,11 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
       setKrsStuId(rec.studentId);
       setKrsSemester(rec.semester);
       setKrsTahun(rec.tahunAkademik);
-      setKrsCourseIds(rec.courseIds);
+      setKrsCourseIds(Array.isArray(rec.courseIds) ? rec.courseIds : []);
       setKrsStatus(rec.status);
       setKrsNote(rec.catatanPA);
     } else {
-      const firstStu = students[0];
+      const firstStu = safeStudents[0];
       setEditingKrsId(null);
       setKrsStuId(firstStu?.id || '');
       setKrsSemester(firstStu?.semesterAktif || 1);
@@ -2070,7 +2075,7 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
 
   const handleDelete = async (rec: KrsRecord) => {
     await apiFetch(`/api/krs/${rec.id}`, { method: 'DELETE' });
-    onFeedback(`Data KRS ${rec.studentName} (Semester ${rec.semester}) telah dihapus.`);
+    onFeedback(`Data KRS ${String(rec.studentName ?? rec.nim ?? rec.id)} (Semester ${rec.semester ?? '-'}) telah dihapus.`);
     await onRefresh();
   };
 
@@ -2080,7 +2085,7 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
         <div>
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <ClipboardCheck className="w-4 h-4 text-emerald-700" />
-            Master Data KRS Online Mahasiswa ({krsList.length})
+            Master Data KRS Online Mahasiswa ({safeKrsList.length})
           </h2>
           <p className="text-xs text-slate-500">
             Kelola rencana studi mahasiswa, validasi otomatis SKS/UKT/jadwal, dan persetujuan PA.
@@ -2152,14 +2157,15 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
               </tr>
             ) : (
               filtered.map((k) => {
-                const mkNames = k.courseIds
-                  .map((cid) => courses.find((c) => c.id === cid)?.kode || cid)
+                const courseIds = Array.isArray(k.courseIds) ? k.courseIds : [];
+                const mkNames = courseIds
+                  .map((cid) => safeCourses.find((c) => c.id === cid)?.kode || String(cid))
                   .join(', ');
-                const stuObj = students.find((s) => s.id === k.studentId);
+                const stuObj = safeStudents.find((s) => s.id === k.studentId);
                 return (
                   <tr key={k.id} className="hover:bg-slate-50">
                     <td className="py-3 px-4">
-                      <span className="font-mono text-xs text-slate-500 block">{k.nim}</span>
+                      <span className="font-mono text-xs text-slate-500 block">{String(k.nim ?? '-')}</span>
                       {stuObj && onViewStudent ? (
                         <button
                           type="button"
@@ -2169,25 +2175,25 @@ export const MasterKrsPanel: React.FC<MasterKrsPanelProps> = ({
                           {k.studentName}
                         </button>
                       ) : (
-                        <span className="font-medium text-slate-900">{k.studentName}</span>
+                        <span className="font-medium text-slate-900">{String(k.studentName ?? '-')}</span>
                       )}
                     </td>
                     <td className="py-3 px-4 text-xs">
-                      <span className="text-slate-700 block">{k.prodi}</span>
+                      <span className="text-slate-700 block">{String(k.prodi ?? '-')}</span>
                       <span className="text-slate-500">
-                        Smt {k.semester} · {k.tahunAkademik}
+                        Smt {k.semester ?? '-'} · {k.tahunAkademik ?? '-'}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-xs">
                       {((Number(k.ipsSebelumnya ?? 0) || 0).toFixed(2))}
                     </td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-semibold text-emerald-800">
-                      {k.totalSks} / {k.maxSksAllowed} SKS
+                      {Number(k.totalSks ?? 0)} / {Number(k.maxSksAllowed ?? 24)} SKS
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600 max-w-xs">
                       <span className="font-mono text-[11px] block truncate">{mkNames}</span>
                       <span className="text-[11px] text-slate-400">
-                        {k.courseIds.length} mata kuliah
+                        {courseIds.length} mata kuliah
                       </span>
                     </td>
                     <td className="py-3 px-4 text-xs font-semibold">
