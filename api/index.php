@@ -196,6 +196,72 @@ if(preg_match('#^/reports/history/([^/]+)$#',$path,$m)&&$method==='GET') {
   out(['report'=>$history['snapshot']??[],'template'=>$template,'history'=>$history]);
 }
 
+
+if($path==='/reports/generate' && $method==='POST') {
+  $type=(string)($b['reportType']??''); $allowed=['krs','khs','transkrip','mahasiswa','dosen','akademik','pembayaran','umum'];
+  if(!in_array($type,$allowed,true))out(['error'=>'Jenis laporan tidak dikenal.'],400);
+  $template=null;foreach(($d['reportTemplates']??[]) as $x)if(is_array($x)&&($x['reportType']??'')===$type&&!empty($x['active'])){$template=$x;break;}
+  if(!$template)out(['error'=>'Template aktif untuk jenis laporan ini belum tersedia. Hubungi administrator.'],404);
+  $role=(string)($u['role']??'');$profileId=(string)($u['linkedProfileId']??'');
+  $students=is_array($d['students']??null)?$d['students']:[];$lecturers=is_array($d['lecturers']??null)?$d['lecturers']:[];
+  $courses=is_array($d['courses']??null)?$d['courses']:[];$krsList=is_array($d['krs']??null)?$d['krs']:[];
+  $grades=is_array($d['grades']??null)?$d['grades']:[];$payments=is_array($d['payments']??null)?$d['payments']:[];
+  $studentProfile=null;$lecturerProfile=null;
+  foreach($students as $x)if(is_array($x)&&($x['id']??'')===$profileId){$studentProfile=$x;break;}
+  foreach($lecturers as $x)if(is_array($x)&&($x['id']??'')===$profileId){$lecturerProfile=$x;break;}
+  if($role==='mahasiswa'&&!$studentProfile)out(['error'=>'Profil mahasiswa tidak ditemukan.'],403);
+  if($role==='dosen'&&!$lecturerProfile)out(['error'=>'Profil dosen tidak ditemukan.'],403);
+  if($type==='dosen'&&$role==='mahasiswa')out(['error'=>'Mahasiswa tidak memiliki akses ke laporan data dosen.'],403);
+  if($type==='pembayaran'&&$role==='dosen')out(['error'=>'Laporan pembayaran hanya dapat diakses Admin dan mahasiswa pemilik tagihan.'],403);
+  $scope=[];
+  if($role==='mahasiswa')$scope[(string)$studentProfile['id']]=$studentProfile;
+  elseif($role==='dosen'){foreach($students as $x)if(is_array($x)&&($x['dosenPaId']??'')===$profileId)$scope[(string)$x['id']]=$x;}
+  else foreach($students as $x)if(is_array($x)&&isAvailableProdi($x['prodi']??''))$scope[(string)$x['id']]=$x;
+  $rows=[];$headers=[];$title='Laporan Akademik';
+  $fields=['namaKampus'=>'STIT Darul Ilmi Tasikmalaya','tanggalCetak'=>date('d-m-Y H:i'),'tahunAkademik'=>(string)($d['tahunAkademikAktif']??'-'),'namaPengguna'=>(string)($u['name']??'-'),'peran'=>$role];
+  if($type==='krs'){
+    $title='Laporan Kartu Rencana Studi';$list=array_values(array_filter($krsList,static fn($x)=>is_array($x)&&isset($scope[(string)($x['studentId']??'')])));
+    usort($list,static fn($a,$b)=>strcmp((string)($b['submittedAt']??''),(string)($a['submittedAt']??'')));if($role==='mahasiswa'&&$list)$list=[$list[0]];
+    $headers=['NIM','Nama Mahasiswa','Semester','Tahun Akademik','Total SKS','Status KRS','Dosen PA'];
+    foreach($list as $k){$stu=$scope[(string)($k['studentId']??'')]??[];$pa='Belum ditetapkan';foreach($lecturers as $l)if(($l['id']??'')===($k['dosenPaId']??$stu['dosenPaId']??'')){$pa=(string)($l['nama']??'-');break;}
+      $rows[]=['nim'=>(string)($k['nim']??$stu['nim']??''),'nama'=>(string)($k['studentName']??$stu['nama']??''),'semester'=>(int)($k['semester']??0),'tahunAkademik'=>(string)($k['tahunAkademik']??''),'totalSks'=>(int)($k['totalSks']??0),'status'=>(string)($k['status']??''),'dosenPa'=>$pa];}
+    $first=$list[0]??[];$stu=$scope[(string)($first['studentId']??'')]??[];
+    $fields+=['nim'=>(string)($first['nim']??$stu['nim']??''),'namaMahasiswa'=>(string)($first['studentName']??$stu['nama']??''),'prodi'=>(string)($first['prodi']??$stu['prodi']??''),'semester'=>(string)($first['semester']??$stu['semesterAktif']??''),'totalSks'=>(int)($first['totalSks']??0),'statusKrs'=>(string)($first['status']??'Belum Mengisi')];
+    if($role==='mahasiswa'&&$first){$details=[];foreach(($first['courseIds']??[]) as $cid)foreach($courses as $c)if(($c['id']??'')===$cid)$details[]=['kode'=>(string)($c['kode']??''),'mataKuliah'=>(string)($c['nama']??''),'sks'=>(int)($c['sks']??0),'dosen'=>(string)($c['dosenNama']??''),'hari'=>(string)($c['hari']??''),'jam'=>(string)($c['jamMulai']??'').' - '.(string)($c['jamSelesai']??'')];$headers=['Kode','Mata Kuliah','SKS','Dosen','Hari','Jam'];$rows=$details;$fields['totalSks']=array_sum(array_column($details,'sks'));}
+  }elseif($type==='khs'||$type==='transkrip'){
+    $title=$type==='khs'?'Laporan Kartu Hasil Studi':'Laporan Transkrip Nilai';
+    $list=array_values(array_filter($grades,static function($g)use($scope,$role,$profileId,$courses){if(!is_array($g)||empty($g['published'])||!isset($scope[(string)($g['studentId']??'')]))return false;if($role==='dosen'){foreach($courses as $c)if(($c['id']??'')===($g['courseId']??'')&&($c['dosenId']??'')===$profileId)return true;return false;}return true;}));
+    usort($list,static fn($a,$b)=>((int)($a['semester']??0))<=>((int)($b['semester']??0)));$headers=['Kode Mata Kuliah','Mata Kuliah','Semester','SKS','Nilai Angka','Nilai Huruf','Bobot Mutu'];
+    foreach($list as $g)$rows[]=['kode'=>(string)($g['courseCode']??''),'mataKuliah'=>(string)($g['courseName']??''),'semester'=>(int)($g['semester']??0),'sks'=>(int)($g['sks']??0),'nilaiAngka'=>(float)($g['nilaiAkhir']??0),'nilaiHuruf'=>(string)($g['nilaiHuruf']??''),'bobotMutu'=>(float)($g['bobotMutu']??0)];
+    $stu=$role==='mahasiswa'?$studentProfile:($list?($scope[(string)$list[0]['studentId']]??[]):[]);$fields+=['nim'=>(string)($stu['nim']??''),'namaMahasiswa'=>(string)($stu['nama']??''),'prodi'=>(string)($stu['prodi']??''),'ipk'=>(float)($stu['ipkKumulatif']??0),'totalSksLulus'=>(int)($stu['totalSksLulus']??0)];
+  }elseif($type==='mahasiswa'){
+    $title='Laporan Data Mahasiswa';$headers=['NIM','Nama','Program Studi','Angkatan','Semester','Status Akademik','IPK'];
+    foreach($scope as $s)$rows[]=['nim'=>(string)($s['nim']??''),'nama'=>(string)($s['nama']??''),'prodi'=>(string)($s['prodi']??''),'angkatan'=>(int)($s['angkatan']??0),'semester'=>(int)($s['semesterAktif']??0),'status'=>(string)($s['statusAkademik']??''),'ipk'=>(float)($s['ipkKumulatif']??0)];
+    if($role==='mahasiswa')$fields+=['nim'=>(string)($studentProfile['nim']??''),'namaMahasiswa'=>(string)($studentProfile['nama']??''),'prodi'=>(string)($studentProfile['prodi']??'')];
+  }elseif($type==='dosen'){
+    $title='Laporan Data Dosen';$list=$role==='dosen'?[$lecturerProfile]:$lecturers;$headers=['NIDN','Nama Dosen','Program Studi','Jabatan Fungsional','Dosen PA'];
+    foreach($list as $l)$rows[]=['nidn'=>(string)($l['nidn']??''),'nama'=>(string)($l['nama']??''),'prodi'=>(string)($l['prodi']??''),'jabatan'=>(string)($l['jabatanFungsional']??''),'dosenPa'=>!empty($l['isDosenPA'])?'Ya':'Tidak'];
+  }elseif($type==='pembayaran'){
+    $title='Laporan Pembayaran UKT';$list=array_values(array_filter($payments,static fn($p)=>is_array($p)&&isset($scope[(string)($p['studentId']??'')])));$headers=['NIM','Nama','Semester','Komponen','Nominal','Status','Jatuh Tempo'];
+    foreach($list as $p)$rows[]=['nim'=>(string)($p['nim']??''),'nama'=>(string)($p['studentName']??''),'semester'=>(int)($p['semester']??0),'komponen'=>(string)($p['komponen']??''),'nominal'=>(float)($p['nominal']??0),'status'=>(string)($p['status']??''),'jatuhTempo'=>(string)($p['jatuhTempo']??'')];
+  }else{$title='Laporan Ringkasan Akademik';$headers=['Indikator','Nilai'];$rows=[['indikator'=>'Jumlah Mahasiswa','nilai'=>count($scope)],['indikator'=>'Jumlah Dosen','nilai'=>count($lecturers)],['indikator'=>'Jumlah Mata Kuliah','nilai'=>count($courses)],['indikator'=>'Jumlah KRS','nilai'=>count($krsList)]];}
+  $fields['judulLaporan']=$title;$fields['jumlahBaris']=count($rows);
+  $report=['type'=>$type,'title'=>$title,'generatedAt'=>date(DATE_ATOM),'fields'=>$fields,'headers'=>$headers,'rows'=>$rows];
+  $hid='rh-'.bin2hex(random_bytes(8));$history=['id'=>$hid,'templateId'=>(string)$template['id'],'templateVersion'=>(int)($template['version']??1),'templateName'=>(string)($template['name']??''),'templateFileName'=>(string)($template['fileName']??''),'reportType'=>$type,'title'=>$title,'generatedAt'=>date(DATE_ATOM),'generatedBy'=>(string)($u['name']??''),'generatedByUserId'=>(string)($u['id']??''),'generatedByRole'=>$role,'rowCount'=>count($rows),'snapshot'=>$report];
+  if(!isset($d['reportHistory'])||!is_array($d['reportHistory']))$d['reportHistory']=[];array_unshift($d['reportHistory'],$history);if(count($d['reportHistory'])>500)$d['reportHistory']=array_slice($d['reportHistory'],0,500);saveState($pdo,$d);
+  out(['report'=>$report,'template'=>$template,'history'=>$history],201);
+}
+if($path==='/reports/history'&&$method==='GET'){
+  $items=is_array($d['reportHistory']??null)?$d['reportHistory']:[];if(($u['role']??'')!=='admin')$items=array_values(array_filter($items,static fn($x)=>is_array($x)&&($x['generatedByUserId']??'')===($u['id']??'')));
+  $items=array_map(static function($x){unset($x['snapshot']);return $x;},array_slice($items,0,100));out(['history'=>$items]);
+}
+if(preg_match('#^/reports/history/([^/]+)$#',$path,$m)&&$method==='GET'){
+  $history=null;foreach(($d['reportHistory']??[]) as $x)if(is_array($x)&&($x['id']??'')===$m[1]){$history=$x;break;}if(!$history)out(['error'=>'Riwayat laporan tidak ditemukan.'],404);
+  if(($u['role']??'')!=='admin'&&($history['generatedByUserId']??'')!==($u['id']??''))out(['error'=>'Anda tidak memiliki akses ke riwayat laporan ini.'],403);
+  $template=null;foreach(($d['reportTemplates']??[]) as $x)if(is_array($x)&&($x['id']??'')===($history['templateId']??'')){$template=$x;break;}if(!$template)out(['error'=>'Versi template yang digunakan sudah tidak tersedia.'],410);
+  out(['report'=>$history['snapshot']??[],'template'=>$template,'history'=>$history]);
+}
+
 // ---- Konsol payload sistem: khusus administrator ----
 if($path==='/system/payloads' && $method==='GET') {
   requireRole($u,['admin']);
