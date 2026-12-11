@@ -370,7 +370,7 @@ export async function exportTranscriptPdf(
       g.nilaiAkhir.toFixed(1),
       g.nilaiHuruf,
       (g.bobotMutu * g.sks).toFixed(2),
-    ]),
+    ]) : [['-', '-', 'Data mata kuliah tidak ditemukan pada master data. Periksa kembali pilihan KRS.', '-', '-', '-']],
     theme: 'grid',
     headStyles: { fillColor: [4, 120, 87], textColor: 255, fontSize: 8.5 },
     bodyStyles: { fontSize: 8.5 },
@@ -404,13 +404,39 @@ export async function exportKrsPdf(
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const startY = await drawCampusKopSurat(doc);
   const safeStudent = student;
-  const courseRefs = Array.isArray(krs.courseIds) ? krs.courseIds : [];
+  // Data KRS lama dapat tersimpan sebagai array, JSON string, kode MK, atau object referensi.
+  let courseRefs: unknown[] = [];
+  if (Array.isArray(krs.courseIds)) {
+    courseRefs = krs.courseIds;
+  } else if (typeof (krs as unknown as { courseIds?: unknown }).courseIds === 'string') {
+    const raw = String((krs as unknown as { courseIds: string }).courseIds).trim();
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      courseRefs = Array.isArray(parsed) ? parsed : raw.split(/[;,|]/).map((value) => value.trim()).filter(Boolean);
+    } catch {
+      courseRefs = raw.split(/[;,|]/).map((value) => value.trim()).filter(Boolean);
+    }
+  }
+  const normalizeRef = (value: unknown) => String(value ?? '').trim().toLowerCase();
   const selectedCourses = courseRefs
     .map((ref) => {
-      const key = typeof ref === 'string' ? ref : String((ref as { id?: string; courseId?: string; kode?: string; code?: string })?.id || (ref as { courseId?: string })?.courseId || (ref as { kode?: string })?.kode || (ref as { code?: string })?.code || '');
-      return courses.find((course) => course.id === key || course.kode === key);
+      let keys: string[] = [];
+      if (typeof ref === 'string' || typeof ref === 'number') keys = [String(ref)];
+      else if (ref && typeof ref === 'object') {
+        const item = ref as Record<string, unknown>;
+        keys = [item.id, item.courseId, item.course_id, item.kode, item.code, item.courseCode, item.nama, item.name]
+          .filter((value) => value !== undefined && value !== null && String(value).trim() !== '')
+          .map(String);
+      }
+      return courses.find((course) =>
+        keys.some((key) => normalizeRef(course.id) === normalizeRef(key) ||
+          normalizeRef(course.kode) === normalizeRef(key) ||
+          normalizeRef(course.nama) === normalizeRef(key))
+      );
     })
-    .filter((course, index, all): course is Course => Boolean(course) && all.findIndex((item) => item?.id === course?.id) === index);
+    .filter((course, index, all): course is Course =>
+      Boolean(course) && all.findIndex((item) => item?.id === course?.id) === index
+    );
   const calculatedSks = selectedCourses.reduce((sum, course) => sum + (Number(course.sks) || 0), 0);
   const totalSks = calculatedSks || Number(krs.totalSks) || 0;
   const dosenPa = lecturers.find((lecturer) => lecturer.id === (safeStudent?.dosenPaId || krs.dosenPaId));
@@ -425,7 +451,7 @@ export async function exportKrsPdf(
     /ketua\s*prodi/i.test(lecturer.jabatanFungsional || '') &&
     normalizeProdiName(lecturer.prodi || '') === normalizeProdiName(prodi?.nama || targetProdi)
   );
-  const namedKetua = lecturers.find((lecturer) => normalizeProdiName(lecturer.nama).replace(/^hj\\.?\\s*/, '') === 'dedeh holipah');
+  const namedKetua = lecturers.find((lecturer) => normalizeProdiName(lecturer.nama).replace(/^hj\.?\s*/i, '') === 'dedeh holipah');
   const ketuaProdi = ketuaById || (ketuaCandidates.length === 1 ? ketuaCandidates[0] : undefined) || namedKetua;
   const lecturerName = (lecturer?: Lecturer) =>
     lecturer ? [lecturer.nama, lecturer.gelar].filter(Boolean).join(', ') : 'Belum ditetapkan';
@@ -455,7 +481,7 @@ export async function exportKrsPdf(
   autoTable(doc, {
     startY: startY + 43,
     head: [['No.', 'Kode MK', 'Mata Kuliah', 'SKS', 'Semester', 'Hari / Waktu']],
-    body: selectedCourses.map((course, index) => [
+    body: selectedCourses.length ? selectedCourses.map((course, index) => [
       String(index + 1),
       course.kode || '-',
       course.nama || '-',
