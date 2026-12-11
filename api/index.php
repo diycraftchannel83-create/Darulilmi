@@ -71,7 +71,32 @@ if($path==='/auth/recover-admin' && $method==='POST') {
 }
 if($path==='/auth/bootstrap-admin' && $method==='POST') { foreach($d['users'] as $u) if(($u['role']??'')==='admin'&&!empty($u['passwordHash'])) out(['error'=>'Administrator sudah dibuat. Silakan login.'],409); $name=trim($b['name']??'');$email=strtolower(trim($b['email']??''));$pass=$b['password']??''; if($name===''||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($pass)<6)out(['error'=>'Nama, email valid, dan kata sandi minimal 6 karakter wajib diisi.'],400); foreach($d['users'] as $u)if(strtolower($u['email']??'')===$email)out(['error'=>'Email sudah digunakan.'],409);$u=['id'=>'usr-adm-'.bin2hex(random_bytes(4)),'email'=>$email,'name'=>$name,'role'=>'admin','active'=>true,'createdAt'=>date(DATE_ATOM),'passwordHash'=>password_hash($pass,PASSWORD_DEFAULT)];array_unshift($d['users'],$u);$d['adminClaimed']=true;saveState($pdo,$d);$token=issueToken($pdo,$u['id']);out(['token'=>$token,'user'=>safeUser($u)],201); }
 if($path==='/auth/login' && $method==='POST') { $id=strtolower(trim($b['identifier']??''));$pass=$b['password']??'';if($id===''||$pass==='')out(['error'=>'Email / NIM / NIDN dan kata sandi wajib diisi.'],400);$found=null;foreach($d['users'] as $u){$matches=strtolower($u['email']??'')===$id || strtolower($u['username']??'')===$id; if(!$matches && ($u['role']??'')==='mahasiswa')foreach($d['students'] as $s)if(strtolower($s['nim']??'')===$id&&($s['userId']??'')===($u['id']??''))$matches=true; if(!$matches && ($u['role']??'')==='dosen')foreach($d['lecturers'] as $l)if(strtolower($l['nidn']??'')===$id&&($l['userId']??'')===($u['id']??''))$matches=true; if($matches){$found=$u;break;}} if(!$found||empty($found['passwordHash'])||!password_verify($pass,$found['passwordHash']))out(['error'=>'Kredensial tidak valid atau kata sandi salah.'],401);if(empty($found['active']))out(['error'=>'Akun dinonaktifkan administrator.'],403);out(['token'=>issueToken($pdo,$found['id']),'user'=>safeUser($found)]); }
-if($path==='/auth/me' && $method==='GET') { $u=requireUser($pdo,$d);out(['user'=>$u]); }
+if($path==='/auth/me' && $method==='GET') { $u=requireUser($pdo,$d);
+if($path==='/auth/credentials' && $method==='POST') {
+  $username=strtolower(trim((string)($b['username']??'')));
+  $currentPassword=(string)($b['currentPassword']??'');
+  $newPassword=(string)($b['newPassword']??'');
+  if(!in_array(($u['role']??''),['mahasiswa','dosen'],true)) out(['error'=>'Pengaturan kredensial mandiri hanya tersedia untuk akun mahasiswa dan dosen.'],403);
+  if($username==='' || strlen($username)<3) out(['error'=>'ID Pengguna minimal 3 karakter.'],400);
+  if(strlen($newPassword)<8) out(['error'=>'Password baru minimal 8 karakter.'],400);
+  if($currentPassword==='' || empty($u['passwordHash']) || !password_verify($currentPassword,(string)$u['passwordHash'])) out(['error'=>'Password saat ini tidak sesuai.'],401);
+  foreach(($d['users']??[]) as $other) if(($other['id']??'')!==($u['id']??'')) {
+    if(strtolower((string)($other['username']??''))===$username || strtolower((string)($other['email']??''))===$username) out(['error'=>'ID Pengguna sudah dipakai akun lain.'],409);
+  }
+  foreach($d['users'] as &$account) if(($account['id']??'')===($u['id']??'')) {
+    $account['username']=$username;
+    $account['passwordHash']=password_hash($newPassword,PASSWORD_DEFAULT);
+    $account['updatedAt']=date(DATE_ATOM);
+    break;
+  }
+  unset($account);
+  saveState($pdo,$d);
+  $revoke=$pdo->prepare('DELETE FROM siakad_sessions WHERE user_id=?');
+  $revoke->execute([(string)$u['id']]);
+  $token=issueToken($pdo,(string)$u['id']);
+  out(['ok'=>true,'username'=>$username,'token'=>$token,'message'=>'ID Pengguna dan password berhasil diperbarui. Sesi login lama telah dicabut.']);
+}
+out(['user'=>$u]); }
 if($path==='/public/frontpage' && $method==='GET') { $articles=array_values(array_filter($d['articles'],fn($a)=>($a['status']??'')==='published'));usort($articles,fn($a,$b)=>strcmp($b['publishedAt']??'',$a['publishedAt']??''));$ann=array_slice(array_values(array_filter($d['notifications'],fn($n)=>($n['targetRole']??'')==='semua')),0,6);out(['tahunAkademikAktif'=>$d['tahunAkademikAktif'],'stats'=>['totalMahasiswa'=>count($d['students']),'totalDosen'=>count($d['lecturers']),'totalMataKuliah'=>count($d['courses']),'totalProdi'=>count(array_filter($d['prodiList'],fn($p)=>(($p['status']??'')==='Aktif' && isAvailableProdi($p['nama']??''))))],'articles'=>$articles,'announcements'=>$ann]); }
 if($path==='/public/pmb' && $method==='POST') { $b['prodi']='Manajemen Pendidikan Islam (MPI)'; foreach(['nama','telepon','asalSekolah','prodi'] as $k)if(trim($b[$k]??'')==='')out(['error'=>'Nama, telepon, asal sekolah, dan program studi wajib diisi.'],400);$n=count($d['pmbApplications'])+1;$a=$b;$a['id']='pmb-'.bin2hex(random_bytes(4));$a['noPendaftaran']='PMB-2026-'.str_pad((string)$n,4,'0',STR_PAD_LEFT);$a['statusSeleksi']='menunggu';$a['createdAt']=date(DATE_ATOM);$d['pmbApplications'][]=$a;array_unshift($d['notifications'],['id'=>'ntf-'.bin2hex(random_bytes(4)),'judul'=>'Pendaftar PMB Baru: '.$a['nama'],'pesan'=>$a['nama'].' mendaftar ke Prodi '.$a['prodi'].'.','prioritas'=>'akademik','targetRole'=>'dosen','pengirim'=>'Sistem PMB STIT Darul Ilmi','createdAt'=>date(DATE_ATOM),'readBy'=>[]]);saveState($pdo,$d);out(['application'=>$a],201); }
 $u=requireUser($pdo,$d);
