@@ -145,11 +145,11 @@ if($path==='/reports/generate' && $method==='POST') {
       foreach(($first['courseIds']??[]) as $courseId) foreach($courses as $course) if(($course['id']??'')===$courseId) $courseRows[]=['kode'=>(string)($course['kode']??''),'mataKuliah'=>(string)($course['nama']??''),'sks'=>(int)($course['sks']??0),'dosen'=>(string)($course['dosenNama']??''),'hari'=>(string)($course['hari']??''),'jam'=>(string)($course['jamMulai']??'').' - '.(string)($course['jamSelesai']??'')];
       $headers=['Kode','Mata Kuliah','SKS','Dosen','Hari','Jam'];
       $rows=$courseRows;
-      $fields['totalSks']=array_sum(array_column($courseRows,'sks'));
+      $fields['totalSks']=$courseRows?array_sum(array_column($courseRows,'sks')):(int)($first['totalSks']??0);
     }
   } elseif($type==='khs'||$type==='transkrip') {
     $title=$type==='khs'?'Laporan Kartu Hasil Studi':'Laporan Transkrip Nilai';
-    $scoped=array_values(array_filter($grades,static function($g)use($role,$studentScope,$profileId,$courses){if(!is_array($g)||empty($g['published']))return false;if(!isset($studentScope[(string)($g['studentId']??'')]))return false;if($role==='dosen'){foreach($courses as $c)if(($c['id']??'')===($g['courseId']??'')&&($c['dosenId']??'')===$profileId)return true;return false;}return true;}));
+    $scoped=array_values(array_filter($grades,static function($g)use($role,$studentScope,$profileId,$courses){if(!is_array($g)||empty($g['published']))return false;if($role==='mahasiswa')return isset($studentScope[(string)($g['studentId']??'')]);if($role==='dosen'){foreach($courses as $c)if(($c['id']??'')===($g['courseId']??'')&&($c['dosenId']??'')===$profileId)return true;return false;}return true;}));
     usort($scoped,static fn($a,$b)=>((int)($a['semester']??0))<=>((int)($b['semester']??0)));
     $headers=['Kode Mata Kuliah','Mata Kuliah','Semester','SKS','Nilai Angka','Nilai Huruf','Bobot Mutu'];
     foreach($scoped as $g)$rows[]=['kode'=>(string)($g['courseCode']??''),'mataKuliah'=>(string)($g['courseName']??''),'semester'=>(int)($g['semester']??0),'sks'=>(int)($g['sks']??0),'nilaiAngka'=>(float)($g['nilaiAkhir']??0),'nilaiHuruf'=>(string)($g['nilaiHuruf']??''),'bobotMutu'=>(float)($g['bobotMutu']??0)];
@@ -168,7 +168,10 @@ if($path==='/reports/generate' && $method==='POST') {
   } else {
     $title='Laporan Ringkasan Akademik';
     $headers=['Indikator','Nilai'];
-    $rows=[['indikator'=>'Jumlah Mahasiswa','nilai'=>count($studentScope)],['indikator'=>'Jumlah Dosen','nilai'=>count($lecturers)],['indikator'=>'Jumlah Mata Kuliah','nilai'=>count($courses)],['indikator'=>'Jumlah KRS','nilai'=>count($krsList)]];
+    $scopedKrs=array_values(array_filter($krsList,static fn($x)=>is_array($x)&&isset($studentScope[(string)($x['studentId']??'')])));
+    $scopedCourses=$role==='admin'?$courses:array_values(array_filter($courses,static function($c)use($role,$profileId,$scopedKrs){if($role==='dosen')return ($c['dosenId']??'')===$profileId;if($role==='mahasiswa'){foreach($scopedKrs as $k)if(in_array($c['id']??'',is_array($k['courseIds']??null)?$k['courseIds']:[],true))return true;}return false;}));
+    $lecturerCount=$role==='admin'?count($lecturers):($role==='dosen'?1:(!empty($studentProfile['dosenPaId'])?1:0));
+    $rows=[['indikator'=>'Jumlah Mahasiswa','nilai'=>count($studentScope)],['indikator'=>'Jumlah Dosen','nilai'=>$lecturerCount],['indikator'=>'Jumlah Mata Kuliah','nilai'=>count($scopedCourses)],['indikator'=>'Jumlah KRS','nilai'=>count($scopedKrs)]];
   }
   $fields['judulLaporan']=$title;
   $fields['jumlahBaris']=count($rows);
