@@ -31,9 +31,11 @@ import { CascadingAddressInput } from './CascadingAddressInput';
 import { OnlineLibraryPanel } from './OnlineLibraryPanel';
 import { PhotoUploadField, processProfilePhotoFile } from './PhotoUploadField';
 import { PmbViewerPanel } from './PmbViewerPanel';
+import { ReportCenterPanel } from './ReportCenterPanel';
 
 export type LecturerTab =
   | 'ringkasan'
+  | 'laporan'
   | 'validasi_krs'
   | 'input_nilai'
   | 'jadwal'
@@ -330,6 +332,8 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
 
   return (
     <div className="space-y-6">
+      {activeTab === 'laporan' && <ReportCenterPanel role="dosen" />}
+
       {activeTab === 'ringkasan' && (
         <>
           <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
