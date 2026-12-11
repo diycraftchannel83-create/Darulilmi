@@ -346,7 +346,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
                   <span className="font-mono">{lecturer?.nidn || '-'}</span>
                 </p>
                 <h1 className="mt-1 text-xl sm:text-2xl font-bold text-slate-900">
-                  Assalamualaikum {userName}
+                  Assalamualaikum {lecturer?.jenisKelamin === 'Laki-laki' ? 'Bapak' : lecturer?.jenisKelamin === 'Perempuan' ? 'Ibu' : ''} {lecturer?.nama || userName}{lecturer?.gelar?.trim() ? `, ${lecturer.gelar.trim()}` : ''}
                 </h1>
                 <p className="mt-1 text-sm text-slate-600">
                   {lecturer?.prodi || 'STIT Darul Ilmi Tasikmalaya'} ·{' '}
