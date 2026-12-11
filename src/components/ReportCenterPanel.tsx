@@ -52,17 +52,22 @@ function repairSplitDocxTags(zip:PizZip):void{
     changed=false;
     const values=nodes.map(node=>node.textContent||'');
     const combined=values.join('');
-    const match=/\{\{[^{}]+\}\}/.exec(combined);
-    if(!match)break;
-    const start=match.index,end=start+match[0].length;
-    let offset=0,startIndex=-1,endIndex=-1,startLocal=0,endLocal=0;
-    for(let i=0;i<values.length;i++){
-     const next=offset+values[i].length;
-     if(startIndex<0&&start>=offset&&start<next){startIndex=i;startLocal=start-offset;}
-     if(endIndex<0&&end>offset&&end<=next){endIndex=i;endLocal=end-offset;}
-     offset=next;
+    let match:RegExpExecArray|null=null;
+    let startIndex=-1,endIndex=-1,startLocal=0,endLocal=0;
+    const tagRegex=/\{\{[^{}]+\}\}/g;
+    let candidate:RegExpExecArray|null;
+    while((candidate=tagRegex.exec(combined))!==null){
+     const start=candidate.index,end=start+candidate[0].length;
+     let offset=0,si=-1,ei=-1,sl=0,el=0;
+     for(let i=0;i<values.length;i++){
+      const next=offset+values[i].length;
+      if(si<0&&start>=offset&&start<next){si=i;sl=start-offset;}
+      if(ei<0&&end>offset&&end<=next){ei=i;el=end-offset;}
+      offset=next;
+     }
+     if(si>=0&&ei>=0&&si!==ei){match=candidate;startIndex=si;endIndex=ei;startLocal=sl;endLocal=el;break;}
     }
-    if(startIndex<0||endIndex<0||startIndex===endIndex)break;
+    if(!match)break;
     const prefix=values[startIndex].slice(0,startLocal);
     const suffix=values[endIndex].slice(endLocal);
     nodes[startIndex].textContent=prefix+match[0];
