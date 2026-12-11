@@ -104,7 +104,7 @@ export async function exportMasterKrsReportPdf(report: {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const startY = await drawCampusKopSurat(doc);
   const f = report.fields;
-  const tableFontSize = 12;
+  const tableFontSize = 9;
   const cellPadding = 0.8;
 
   // Judul dibuat sebagai blok tersendiri agar tidak bertabrakan dengan identitas mahasiswa.
@@ -115,7 +115,7 @@ export async function exportMasterKrsReportPdf(report: {
   doc.text('KARTU RENCANA STUDI', 105, titleY, { align: 'center' });
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
+  doc.setFontSize(9);
   doc.setTextColor(71, 85, 105);
   doc.text(
     `TAHUN AKADEMIK ${String(f.tahunAkademik || '-')}  |  SEMESTER ${String(f.semester || '-')}`,
@@ -143,7 +143,7 @@ export async function exportMasterKrsReportPdf(report: {
     body: left,
     theme: 'plain',
     styles: {
-      fontSize: 12,
+      fontSize: 9,
       cellPadding: 0.8,
       minCellHeight: 3.2,
     },
