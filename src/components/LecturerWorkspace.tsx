@@ -533,7 +533,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
                       className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-700"
                     />
                     <div className="flex items-center gap-2 shrink-0">
-                      <button type="button" onClick={() => setViewingKrs(krs)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"><Eye className="w-3.5 h-3.5" /> View KRS</button>
+                      <button type="button" onClick={() => setViewingKrs(krs)} title="Lihat rincian mata kuliah yang diajukan mahasiswa" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-sky-700 text-white text-xs font-bold shadow-sm hover:bg-sky-800 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-1 whitespace-nowrap"><Eye className="w-4 h-4" /> Lihat KRS</button>
                       <button
                         type="button"
                         onClick={() => handleManualValidate(krs.id, 'disetujui')}
