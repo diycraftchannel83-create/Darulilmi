@@ -24,7 +24,6 @@ import { FrontpagePortal } from './components/FrontpagePortal';
 import { LecturerWorkspace, type LecturerTab } from './components/LecturerWorkspace';
 import { PmbRegistrationModal } from './components/PmbRegistrationModal';
 import { StudentWorkspace, type StudentTab } from './components/StudentWorkspace';
-import { AssignmentPanel } from './components/AssignmentPanel';
 import { UserProfileModal, type ProfileModalTarget } from './components/UserProfileModal';
 import type {
   AcademicClass,
