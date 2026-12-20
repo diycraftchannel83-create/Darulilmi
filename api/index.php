@@ -100,6 +100,73 @@ out(['user'=>$u]); }
 if($path==='/public/frontpage' && $method==='GET') { $articles=array_values(array_filter($d['articles'],fn($a)=>($a['status']??'')==='published'));usort($articles,fn($a,$b)=>strcmp($b['publishedAt']??'',$a['publishedAt']??''));$ann=array_slice(array_values(array_filter($d['notifications'],fn($n)=>($n['targetRole']??'')==='semua')),0,6);out(['tahunAkademikAktif'=>$d['tahunAkademikAktif'],'stats'=>['totalMahasiswa'=>count($d['students']),'totalDosen'=>count($d['lecturers']),'totalMataKuliah'=>count($d['courses']),'totalProdi'=>count(array_filter($d['prodiList'],fn($p)=>(($p['status']??'')==='Aktif' && isAvailableProdi($p['nama']??''))))],'articles'=>$articles,'announcements'=>$ann]); }
 if($path==='/public/pmb' && $method==='POST') { $b['prodi']='Manajemen Pendidikan Islam (MPI)'; foreach(['nama','telepon','asalSekolah','prodi'] as $k)if(trim($b[$k]??'')==='')out(['error'=>'Nama, telepon, asal sekolah, dan program studi wajib diisi.'],400);$n=count($d['pmbApplications'])+1;$a=$b;$a['id']='pmb-'.bin2hex(random_bytes(4));$a['noPendaftaran']='PMB-2026-'.str_pad((string)$n,4,'0',STR_PAD_LEFT);$a['statusSeleksi']='menunggu';$a['createdAt']=date(DATE_ATOM);$d['pmbApplications'][]=$a;array_unshift($d['notifications'],['id'=>'ntf-'.bin2hex(random_bytes(4)),'judul'=>'Pendaftar PMB Baru: '.$a['nama'],'pesan'=>$a['nama'].' mendaftar ke Prodi '.$a['prodi'].'.','prioritas'=>'akademik','targetRole'=>'dosen','pengirim'=>'Sistem PMB STIT Darul Ilmi','createdAt'=>date(DATE_ATOM),'readBy'=>[]]);saveState($pdo,$d);out(['application'=>$a],201); }
 $u=requireUser($pdo,$d);
+// Student assignment submissions: students upload to enrolled courses; lecturers see only their own courses.
+if($path==='/assignments' && $method==='GET') {
+  requireRole($u,['mahasiswa','dosen']);
+  $role=(string)($u['role']??''); $profileId=(string)($u['linkedProfileId']??'');
+  $rows=is_array($d['assignmentSubmissions']??null)?$d['assignmentSubmissions']:[];
+  $visible=[];
+  foreach($rows as $row) {
+    if(!is_array($row)) continue;
+    if($role==='mahasiswa' && (string)($row['studentId']??'')===$profileId) $visible[]=$row;
+    if($role==='dosen' && (string)($row['lecturerId']??'')===$profileId) $visible[]=$row;
+  }
+  usort($visible,static fn($a,$b)=>strcmp((string)($b['uploadedAt']??''),(string)($a['uploadedAt']??'')));
+  out(['submissions'=>$visible]);
+}
+if($path==='/assignments/upload' && $method==='POST') {
+  requireRole($u,['mahasiswa']);
+  $profileId=(string)($u['linkedProfileId']??''); $student=null;
+  foreach(($d['students']??[]) as $row) if(is_array($row)&&($row['id']??'')===$profileId){$student=$row;break;}
+  if(!$student) out(['error'=>'Profil mahasiswa tidak ditemukan.'],403);
+  $courseId=trim((string)($_POST['courseId']??'')); $course=null;
+  foreach(($d['courses']??[]) as $row) if(is_array($row)&&($row['id']??'')===$courseId){$course=$row;break;}
+  if(!$course) out(['error'=>'Mata kuliah tidak ditemukan.'],404);
+  $enrolled=false;
+  foreach(($d['krs']??[]) as $krs) if(is_array($krs)&&($krs['studentId']??'')===$profileId&&($krs['status']??'')==='disetujui'&&in_array($courseId,(array)($krs['courseIds']??[]),true)) {$enrolled=true;break;}
+  if(!$enrolled) out(['error'=>'Anda hanya dapat mengirim tugas untuk mata kuliah yang tercantum pada KRS yang telah disetujui.'],403);
+  $lecturerId=(string)($course['dosenId']??''); $lecturer=null;
+  foreach(($d['lecturers']??[]) as $row) if(is_array($row)&&($row['id']??'')===$lecturerId){$lecturer=$row;break;}
+  if(!$lecturerId||!$lecturer) out(['error'=>'Dosen pengampu mata kuliah ini belum ditetapkan.'],409);
+  $upload=$_FILES['file']??null;
+  if(!is_array($upload)||($upload['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK) out(['error'=>'Pilih file tugas yang valid.'],400);
+  $size=(int)($upload['size']??0);
+  if($size<1||$size>25*1024*1024) out(['error'=>'Ukuran file tugas maksimal 25 MB.'],413);
+  if(!is_uploaded_file((string)$upload['tmp_name'])) out(['error'=>'Sumber unggahan tidak valid.'],400);
+  $originalName=basename(str_replace('\\','/',(string)($upload['name']??'tugas')));
+  $extension=strtolower(pathinfo($originalName,PATHINFO_EXTENSION));
+  if(!in_array($extension,['pdf','doc','docx','ppt','pptx','xls','xlsx','txt','zip'],true)) out(['error'=>'Format file tugas tidak didukung.'],415);
+  $mime='application/octet-stream';
+  if(function_exists('finfo_open')) { $finfo=finfo_open(FILEINFO_MIME_TYPE); if($finfo) { $detected=finfo_file($finfo,(string)$upload['tmp_name']); if(is_string($detected)&&$detected!=='')$mime=$detected; finfo_close($finfo); } }
+  $directory=dirname(__DIR__).'/storage/assignments';
+  if(!is_dir($directory)&&!mkdir($directory,0755,true)&&!is_dir($directory)) out(['error'=>'Folder penyimpanan tugas tidak dapat dibuat.'],500);
+  $storedName='assignment-'.bin2hex(random_bytes(16)).'.'.$extension;
+  $absolutePath=$directory.'/'.$storedName;
+  if(!move_uploaded_file((string)$upload['tmp_name'],$absolutePath)) out(['error'=>'Server gagal menyimpan berkas tugas.'],500);
+  $item=['id'=>newId('asg'),'studentId'=>$profileId,'studentName'=>(string)($student['nama']??$u['name']??''),'nim'=>(string)($student['nim']??''),'courseId'=>$courseId,'courseCode'=>(string)($course['kode']??''),'courseName'=>(string)($course['nama']??''),'lecturerId'=>$lecturerId,'title'=>trim((string)($_POST['title']??''))?:$originalName,'description'=>trim((string)($_POST['description']??'')),'fileName'=>$originalName,'fileType'=>strtoupper($extension),'fileSize'=>$size,'mimeType'=>$mime,'filePath'=>'storage/assignments/'.$storedName,'uploadedAt'=>date(DATE_ATOM)];
+  if(!isset($d['assignmentSubmissions'])||!is_array($d['assignmentSubmissions']))$d['assignmentSubmissions']=[];
+  array_unshift($d['assignmentSubmissions'],$item);
+  try { saveState($pdo,$d); } catch(Throwable $e) { @unlink($absolutePath); error_log('[SIAKAD ASSIGNMENT SAVE] '.$e->getMessage()); out(['error'=>'Berkas tersimpan sementara, tetapi data pengumpulan gagal disimpan.'],500); }
+  out(['submission'=>$item,'message'=>'Tugas berhasil dikirim kepada dosen pengampu.'],201);
+}
+if(preg_match('#^/assignments/([^/]+)/download$#',$path,$assignmentMatch) && $method==='GET') {
+  requireRole($u,['mahasiswa','dosen']);
+  $submission=null;
+  foreach(($d['assignmentSubmissions']??[]) as $row) if(is_array($row)&&($row['id']??'')===urldecode($assignmentMatch[1])){$submission=$row;break;}
+  if(!$submission) out(['error'=>'Pengumpulan tugas tidak ditemukan.'],404);
+  $profileId=(string)($u['linkedProfileId']??'');
+  if(($u['role']??'')==='mahasiswa' && (string)($submission['studentId']??'')!==$profileId) out(['error'=>'Anda tidak memiliki akses ke berkas ini.'],403);
+  if(($u['role']??'')==='dosen' && (string)($submission['lecturerId']??'')!==$profileId) out(['error'=>'Berkas ini bukan untuk mata kuliah yang Anda ampu.'],403);
+  $relative=(string)($submission['filePath']??''); $absolute=dirname(__DIR__).'/'.ltrim($relative,'/');
+  if($relative===''||!is_file($absolute)||!is_readable($absolute)) out(['error'=>'Berkas tugas tidak ditemukan di penyimpanan.'],404);
+  $binary=file_get_contents($absolute); if(!is_string($binary))out(['error'=>'Berkas tugas gagal dibaca.'],500);
+  $name=basename((string)($submission['fileName']??'tugas')); $name=preg_replace('/[\r\n"\\\\]/','_',$name);
+  $mime=(string)($submission['mimeType']??'application/octet-stream');
+  header('Content-Type: '.$mime); header('Content-Length: '.strlen($binary));
+  header('Content-Disposition: attachment; filename="'.$name.'"; filename*=UTF-8\'\''.rawurlencode($name));
+  header('X-Content-Type-Options: nosniff'); echo $binary; exit;
+}
+
 // Upload multipart: binary files live on disk, not inside the large MySQL JSON payload.
 if($path==='/library/upload' && $method==='POST') {
   requireRole($u,['admin','dosen']);
