@@ -72,6 +72,33 @@ if($path==='/auth/recover-admin' && $method==='POST') {
 if($path==='/auth/bootstrap-admin' && $method==='POST') { foreach($d['users'] as $u) if(($u['role']??'')==='admin'&&!empty($u['passwordHash'])) out(['error'=>'Administrator sudah dibuat. Silakan login.'],409); $name=trim($b['name']??'');$email=strtolower(trim($b['email']??''));$pass=$b['password']??''; if($name===''||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($pass)<6)out(['error'=>'Nama, email valid, dan kata sandi minimal 6 karakter wajib diisi.'],400); foreach($d['users'] as $u)if(strtolower($u['email']??'')===$email)out(['error'=>'Email sudah digunakan.'],409);$u=['id'=>'usr-adm-'.bin2hex(random_bytes(4)),'email'=>$email,'name'=>$name,'role'=>'admin','active'=>true,'createdAt'=>date(DATE_ATOM),'passwordHash'=>password_hash($pass,PASSWORD_DEFAULT)];array_unshift($d['users'],$u);$d['adminClaimed']=true;saveState($pdo,$d);$token=issueToken($pdo,$u['id']);out(['token'=>$token,'user'=>safeUser($u)],201); }
 if($path==='/auth/login' && $method==='POST') { $id=strtolower(trim($b['identifier']??''));$pass=$b['password']??'';if($id===''||$pass==='')out(['error'=>'Email / NIM / NIDN dan kata sandi wajib diisi.'],400);$found=null;foreach($d['users'] as $u){$matches=strtolower($u['email']??'')===$id || strtolower($u['username']??'')===$id; if(!$matches && ($u['role']??'')==='mahasiswa')foreach($d['students'] as $s)if(strtolower($s['nim']??'')===$id&&($s['userId']??'')===($u['id']??''))$matches=true; if(!$matches && ($u['role']??'')==='dosen')foreach($d['lecturers'] as $l)if(strtolower($l['nidn']??'')===$id&&($l['userId']??'')===($u['id']??''))$matches=true; if($matches){$found=$u;break;}} if(!$found||empty($found['passwordHash'])||!password_verify($pass,$found['passwordHash']))out(['error'=>'Kredensial tidak valid atau kata sandi salah.'],401);if(empty($found['active']))out(['error'=>'Akun dinonaktifkan administrator.'],403);out(['token'=>issueToken($pdo,$found['id']),'user'=>safeUser($found)]); }
 if($path==='/auth/me' && $method==='GET') { $u=requireUser($pdo,$d);
+// Download berkas perpustakaan dari metadata yang tersimpan. Endpoint ini harus
+// ditempatkan sebelum matcher CRUD generik agar /download tidak dianggap ID koleksi.
+if(preg_match('#^/library/([^/]+)/download$#',$path,$downloadMatch) && $method==='GET') {
+  $resourceId=urldecode($downloadMatch[1]);
+  $resourceIndex=null;
+  foreach(($d['libraryResources']??[]) as $index=>$resource) {
+    if(is_array($resource) && (string)($resource['id']??'')===$resourceId) { $resourceIndex=$index; break; }
+  }
+  if($resourceIndex===null) out(['error'=>'Dokumen perpustakaan tidak ditemukan.'],404);
+  $resource=$d['libraryResources'][$resourceIndex];
+  $encoded=(string)($resource['fileBase64']??'');
+  if($encoded==='') out(['error'=>'Berkas fisik belum tersedia untuk koleksi ini.'],404);
+  $binary=base64_decode($encoded,true);
+  if($binary===false) out(['error'=>'Data berkas perpustakaan rusak.'],500);
+  $name=basename((string)($resource['fileName']??'dokumen'));
+  $name=preg_replace('/[\\r\\n"\\\\]/','_',$name);
+  $mime=(string)($resource['mimeType']??'application/octet-stream');
+  if(!preg_match('#^[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+$#',$mime)) $mime='application/octet-stream';
+  $d['libraryResources'][$resourceIndex]['downloadCount']=(int)($resource['downloadCount']??0)+1;
+  saveState($pdo,$d);
+  header('Content-Type: '.$mime);
+  header('Content-Length: '.strlen($binary));
+  header('Content-Disposition: attachment; filename="'.$name.'"; filename*=UTF-8\'\''.rawurlencode($name));
+  header('X-Content-Type-Options: nosniff');
+  echo $binary;
+  exit;
+}
 if($path==='/auth/credentials' && $method==='POST') {
   $username=strtolower(trim((string)($b['username']??'')));
   $currentPassword=(string)($b['currentPassword']??'');
@@ -542,12 +569,12 @@ if(isset($collections[$collectionPath])) {
    if($key==='users') $items=array_map('safeUser',$items);
    out([$outKey=>$items]);
  }
- $writeRoles=roleForPath($path); if($key==='library') $writeRoles=['admin','dosen'];
+ $writeRoles=roleForPath($path); if($key==='libraryResources') $writeRoles=['admin','dosen'];
  if($method==='POST') {
    requireRole($u,$writeRoles);
    if($key==='notifications'){} // reserved
    $item=$b; if(empty($item['id'])) $item['id']=newId(rtrim(basename($path),'s')?:'rec');
-   if($key==='library') {
+   if($key==='libraryResources') {
      $selectedProdi=trim((string)($item['prodi']??''));
      $registeredProdi=array_values(array_filter(($d['prodiList']??[]),static fn($program)=>is_array($program)&&(($program['status']??'')==='Aktif')&&isAvailableProdi($program['nama']??'')));
      $allowedNames=array_map(static fn($program)=>trim((string)($program['nama']??'')),$registeredProdi);
@@ -601,7 +628,7 @@ if(isset($collections[$collectionPath])) {
    if($method==='PUT'||$method==='PATCH') { requireRole($u,$writeRoles); $updated=array_merge($items[$idx],$b); $updated['id']=$id; if($key==='users' && ($items[$idx]['role']??'')==='admin') { $adminCount=count(array_filter($d['users']??[],static fn($account)=>(($account['role']??'')==='admin'))); if($adminCount<=1 && (($updated['role']??'')!=='admin' || empty($updated['active']))) out(['error'=>'Akun Admin terakhir tidak dapat dinonaktifkan atau diubah menjadi role lain. Buat akun Admin lain terlebih dahulu.'],409); }
      if(in_array($key,['students','lecturers','classes','courses','pmbApplications'],true)) $updated['prodi']='Manajemen Pendidikan Islam (MPI)';
      if($key==='prodiList') requireAvailableProdi($updated,$key);
-     if($key==='library') {
+     if($key==='libraryResources') {
        $selectedProdi=trim((string)($updated['prodi']??''));
        $registeredProdi=array_values(array_filter(($d['prodiList']??[]),static fn($program)=>is_array($program)&&(($program['status']??'')==='Aktif')&&isAvailableProdi($program['nama']??'')));
        $allowedNames=array_map(static fn($program)=>trim((string)($program['nama']??'')),$registeredProdi);
