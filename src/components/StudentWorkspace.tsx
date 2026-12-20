@@ -557,6 +557,13 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
                 Isi / Cek KRS Online
               </button>
               <button
+                type="button"
+                onClick={() => onSelectTab('tugas')}
+                className="px-4 py-2 rounded-lg bg-amber-500 text-white text-sm font-bold hover:bg-amber-600 transition-colors whitespace-nowrap"
+              >
+                Upload Tugas
+              </button>
+              <button
                 onClick={() => onSelectTab('perpustakaan')}
                 className="px-4 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 text-sm font-semibold hover:bg-emerald-100 transition-colors whitespace-nowrap"
               >
