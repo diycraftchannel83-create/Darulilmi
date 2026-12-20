@@ -9,7 +9,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { Course, LibraryResource, StudyProgram } from '../types/siakad';
 import { apiFetch, getAuthToken } from '../utils/apiClient';
 
@@ -71,8 +71,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
   const [fileType, setFileType] = useState<LibraryResource['fileType']>('PDF');
   const [fileSizeLabel, setFileSizeLabel] = useState('250 KB');
   const [contentBody, setContentBody] = useState('');
-  const [fileBase64, setFileBase64] = useState<string | undefined>(undefined);
-  const fileBase64Ref = useRef<string | undefined>(undefined);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [mimeType, setMimeType] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
 
@@ -142,17 +141,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
       setFileType('LAINNYA');
     }
 
-    fileBase64Ref.current = undefined;
-    setFileBase64(undefined);
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      const base64Part = result.includes(',') ? result.split(',')[1] : result;
-      fileBase64Ref.current = base64Part || undefined;
-      setFileBase64(base64Part || undefined);
-    };
-    reader.onerror = () => setStatusMessage('Berkas gagal dibaca. Silakan pilih ulang.');
-    reader.readAsDataURL(file);
+    setSelectedFile(file);
   };
 
   const openEdit = (item: LibraryResource) => {
@@ -168,8 +157,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
     setFileType(item.fileType || 'PDF');
     setFileSizeLabel(item.fileSizeLabel || '');
     setContentBody(item.contentBody || '');
-    fileBase64Ref.current = undefined;
-    setFileBase64(undefined);
+    setSelectedFile(null);
     setMimeType(undefined);
     setUploadOpen(true);
   };
@@ -178,7 +166,7 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
     setEditingResourceId(null); setJudul(''); setPenulis(''); setKategori('Modul Kuliah');
     setProdi(availableProdi[0]?.nama || ''); setMataKuliahTerkait([]); setTahunTerbit('2026');
     setDeskripsi(''); setFileName(''); setFileType('PDF'); setFileSizeLabel('250 KB');
-    setContentBody(''); fileBase64Ref.current = undefined; setFileBase64(undefined); setMimeType(undefined);
+    setContentBody(''); setSelectedFile(null); setMimeType(undefined);
   };
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
@@ -186,26 +174,31 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
     setSaving(true);
     setStatusMessage(null);
     try {
-      const uploadPayload = fileBase64Ref.current ?? fileBase64;
-      if (fileName && !editingResourceId && !uploadPayload) throw new Error('Berkas masih dibaca atau gagal dibaca. Tunggu sebentar lalu coba lagi.');
-      await apiFetch(editingResourceId ? `/api/library/${editingResourceId}` : '/api/library', {
-        method: editingResourceId ? 'PUT' : 'POST',
-        body: JSON.stringify({
-          judul,
-          penulis,
-          kategori,
-          prodi,
-          mataKuliahTerkait,
-          tahunTerbit: Number(tahunTerbit) || 2026,
-          deskripsi,
-          fileName: fileName || `${judul.toLowerCase().replace(/\s+/g, '_')}.txt`,
-          fileType,
-          fileSizeLabel,
-          contentBody,
-          fileBase64: uploadPayload,
-          mimeType,
-        }),
-      });
+      const metadata = {
+        judul, penulis, kategori, prodi, mataKuliahTerkait,
+        tahunTerbit: Number(tahunTerbit) || 2026, deskripsi,
+        fileName: fileName || `${judul.toLowerCase().replace(/\\s+/g, '_')}.txt`,
+        fileType, fileSizeLabel, contentBody, mimeType,
+      };
+      if (selectedFile) {
+        const form = new FormData();
+        form.append('file', selectedFile);
+        form.append('judul', judul);
+        form.append('penulis', penulis);
+        form.append('kategori', kategori);
+        form.append('prodi', prodi);
+        form.append('mataKuliahTerkait', JSON.stringify(mataKuliahTerkait));
+        form.append('tahunTerbit', String(Number(tahunTerbit) || 2026));
+        form.append('deskripsi', deskripsi);
+        form.append('contentBody', contentBody);
+        if (editingResourceId) form.append('resourceId', editingResourceId);
+        await apiFetch('/api/library/upload', { method: 'POST', body: form });
+      } else {
+        await apiFetch(editingResourceId ? `/api/library/${editingResourceId}` : '/api/library', {
+          method: editingResourceId ? 'PUT' : 'POST',
+          body: JSON.stringify(metadata),
+        });
+      }
       const wasEditing = Boolean(editingResourceId);
       setUploadOpen(false);
       resetForm();
