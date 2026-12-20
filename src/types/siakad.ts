@@ -111,6 +111,25 @@ export interface PmbApplication {
   createdAt: string;
 }
 
+export interface AssignmentSubmission {
+  id: string;
+  studentId: string;
+  studentName: string;
+  nim: string;
+  courseId: string;
+  courseCode: string;
+  courseName: string;
+  lecturerId: string;
+  title: string;
+  description: string;
+  fileName: string;
+  fileType: string;
+  fileSize: number;
+  mimeType: string;
+  filePath: string;
+  uploadedAt: string;
+}
+
 export interface LibraryResource {
   id: string;
   judul: string;
