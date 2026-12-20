@@ -102,8 +102,13 @@ export const OnlineLibraryPanel: React.FC<OnlineLibraryPanelProps> = ({
       }
       const blob = await res.blob();
       const disposition = res.headers.get('Content-Disposition') || '';
-      const match = disposition.match(/filename="([^"]+)"/i);
-      const downloadName = match?.[1] || item.fileName;
+      const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+      const quotedName = disposition.match(/filename="([^"]+)"/i)?.[1];
+      let downloadName = encodedName ? decodeURIComponent(encodedName) : (quotedName || item.fileName || 'dokumen');
+      // Keep the saved extension aligned with the actual PDF resource type.
+      if (item.fileType?.toUpperCase() === 'PDF' && !/\.pdf$/i.test(downloadName)) {
+        downloadName = downloadName.replace(/\.[^.]+$/, '') + '.pdf';
+      }
 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
