@@ -24,6 +24,7 @@ import { FrontpagePortal } from './components/FrontpagePortal';
 import { LecturerWorkspace, type LecturerTab } from './components/LecturerWorkspace';
 import { PmbRegistrationModal } from './components/PmbRegistrationModal';
 import { StudentWorkspace, type StudentTab } from './components/StudentWorkspace';
+import { AssignmentPanel } from './components/AssignmentPanel';
 import { UserProfileModal, type ProfileModalTarget } from './components/UserProfileModal';
 import type {
   AcademicClass,
@@ -36,6 +37,7 @@ import type {
   KrsRecord,
   Lecturer,
   LibraryResource,
+  AssignmentSubmission,
   PmbApplication,
   Student,
   StudyProgram,
@@ -82,6 +84,7 @@ export default function App() {
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [report, setReport] = useState<AcademicSummaryReport | null>(null);
   const [libraryResources, setLibraryResources] = useState<LibraryResource[]>([]);
+  const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>([]);
   const [pmbApplications, setPmbApplications] = useState<PmbApplication[]>([]);
   const [profileTarget, setProfileTarget] = useState<ProfileModalTarget>(null);
 
@@ -121,7 +124,7 @@ export default function App() {
     // laporan atau KRS setelah validasi massal) tidak memblokir dashboard admin.
     const [
       stuRes, lecRes, prdRes, clsRes, crsRes,
-      krsRes, grdRes, payRes, ntfRes, libRes,
+      krsRes, grdRes, payRes, ntfRes, libRes, assignmentRes,
     ] = await Promise.all([
       apiFetch<{ students: Student[] }>('/api/students').catch(() => null),
       apiFetch<{ lecturers: Lecturer[] }>('/api/lecturers').catch(() => null),
@@ -133,6 +136,7 @@ export default function App() {
       apiFetch<{ payments: TuitionPayment[] }>('/api/payments').catch(() => null),
       apiFetch<{ notifications: CampusNotification[] }>('/api/notifications').catch(() => null),
       apiFetch<{ resources: LibraryResource[] }>('/api/library').catch(() => null),
+      apiFetch<{ submissions: AssignmentSubmission[] }>('/api/assignments').catch(() => null),
     ]);
 
     // Jika suatu endpoint gagal, pertahankan data terakhir yang berhasil dimuat.
@@ -146,6 +150,7 @@ export default function App() {
     if (payRes) setPayments(Array.isArray(payRes.payments) ? payRes.payments : []);
     if (ntfRes) setNotifications(Array.isArray(ntfRes.notifications) ? ntfRes.notifications : []);
     if (libRes) setLibraryResources(Array.isArray(libRes.resources) ? libRes.resources : []);
+    if (assignmentRes) setAssignmentSubmissions(Array.isArray(assignmentRes.submissions) ? assignmentRes.submissions : []);
 
     if (currentUser.role === 'admin' || currentUser.role === 'dosen') {
       const pmbRes = await apiFetch<{ applications: PmbApplication[] }>('/api/pmb').catch(() => null);
@@ -316,6 +321,7 @@ export default function App() {
   const studentNav: NavItem[] = [
     { id: 'ringkasan', label: 'Ringkasan Akademik', icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'krs', label: 'KRS Online', icon: <CheckSquare className="w-4 h-4" /> },
+    { id: 'tugas', label: 'Upload Tugas', icon: <FileText className="w-4 h-4" /> },
     { id: 'jadwal', label: 'Jadwal Kuliah', icon: <Calendar className="w-4 h-4" /> },
     { id: 'transkrip', label: 'KHS & Transkrip Nilai', icon: <Award className="w-4 h-4" /> },
     { id: 'ektm', label: 'e-KTM', icon: <CreditCard className="w-4 h-4" /> },
@@ -329,6 +335,7 @@ export default function App() {
     { id: 'ringkasan', label: 'Beranda Dosen', icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'validasi_krs', label: 'Validasi KRS PA', icon: <CheckSquare className="w-4 h-4" /> },
     { id: 'input_nilai', label: 'Input Nilai Online', icon: <PenLine className="w-4 h-4" /> },
+    { id: 'tugas', label: 'Tugas Mahasiswa', icon: <FileText className="w-4 h-4" /> },
     { id: 'jadwal', label: 'Jadwal Mengajar', icon: <BookOpen className="w-4 h-4" /> },
     { id: 'perpustakaan', label: 'Perpustakaan Online', icon: <BookMarked className="w-4 h-4" /> },
     { id: 'pmb', label: 'Data Pendaftar PMB', icon: <UserPlus className="w-4 h-4" /> },
@@ -394,6 +401,7 @@ export default function App() {
             grades={grades}
             payments={payments}
             libraryResources={libraryResources}
+            assignmentSubmissions={assignmentSubmissions}
             onViewLecturer={(lecturer) => setProfileTarget({ type: 'lecturer', lecturer })}
             onRefresh={handleRefreshAll}
           />
@@ -413,6 +421,7 @@ export default function App() {
             krsList={krsList}
             grades={grades}
             libraryResources={libraryResources}
+            assignmentSubmissions={assignmentSubmissions}
             pmbApplications={pmbApplications}
             onViewStudent={(student) => setProfileTarget({ type: 'student', student })}
             onRefresh={handleRefreshAll}
