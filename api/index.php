@@ -72,33 +72,6 @@ if($path==='/auth/recover-admin' && $method==='POST') {
 if($path==='/auth/bootstrap-admin' && $method==='POST') { foreach($d['users'] as $u) if(($u['role']??'')==='admin'&&!empty($u['passwordHash'])) out(['error'=>'Administrator sudah dibuat. Silakan login.'],409); $name=trim($b['name']??'');$email=strtolower(trim($b['email']??''));$pass=$b['password']??''; if($name===''||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($pass)<6)out(['error'=>'Nama, email valid, dan kata sandi minimal 6 karakter wajib diisi.'],400); foreach($d['users'] as $u)if(strtolower($u['email']??'')===$email)out(['error'=>'Email sudah digunakan.'],409);$u=['id'=>'usr-adm-'.bin2hex(random_bytes(4)),'email'=>$email,'name'=>$name,'role'=>'admin','active'=>true,'createdAt'=>date(DATE_ATOM),'passwordHash'=>password_hash($pass,PASSWORD_DEFAULT)];array_unshift($d['users'],$u);$d['adminClaimed']=true;saveState($pdo,$d);$token=issueToken($pdo,$u['id']);out(['token'=>$token,'user'=>safeUser($u)],201); }
 if($path==='/auth/login' && $method==='POST') { $id=strtolower(trim($b['identifier']??''));$pass=$b['password']??'';if($id===''||$pass==='')out(['error'=>'Email / NIM / NIDN dan kata sandi wajib diisi.'],400);$found=null;foreach($d['users'] as $u){$matches=strtolower($u['email']??'')===$id || strtolower($u['username']??'')===$id; if(!$matches && ($u['role']??'')==='mahasiswa')foreach($d['students'] as $s)if(strtolower($s['nim']??'')===$id&&($s['userId']??'')===($u['id']??''))$matches=true; if(!$matches && ($u['role']??'')==='dosen')foreach($d['lecturers'] as $l)if(strtolower($l['nidn']??'')===$id&&($l['userId']??'')===($u['id']??''))$matches=true; if($matches){$found=$u;break;}} if(!$found||empty($found['passwordHash'])||!password_verify($pass,$found['passwordHash']))out(['error'=>'Kredensial tidak valid atau kata sandi salah.'],401);if(empty($found['active']))out(['error'=>'Akun dinonaktifkan administrator.'],403);out(['token'=>issueToken($pdo,$found['id']),'user'=>safeUser($found)]); }
 if($path==='/auth/me' && $method==='GET') { $u=requireUser($pdo,$d);
-// Download berkas perpustakaan dari metadata yang tersimpan. Endpoint ini harus
-// ditempatkan sebelum matcher CRUD generik agar /download tidak dianggap ID koleksi.
-if(preg_match('#^/library/([^/]+)/download$#',$path,$downloadMatch) && $method==='GET') {
-  $resourceId=urldecode($downloadMatch[1]);
-  $resourceIndex=null;
-  foreach(($d['libraryResources']??[]) as $index=>$resource) {
-    if(is_array($resource) && (string)($resource['id']??'')===$resourceId) { $resourceIndex=$index; break; }
-  }
-  if($resourceIndex===null) out(['error'=>'Dokumen perpustakaan tidak ditemukan.'],404);
-  $resource=$d['libraryResources'][$resourceIndex];
-  $encoded=(string)($resource['fileBase64']??'');
-  if($encoded==='') out(['error'=>'Berkas fisik belum tersedia untuk koleksi ini.'],404);
-  $binary=base64_decode($encoded,true);
-  if($binary===false) out(['error'=>'Data berkas perpustakaan rusak.'],500);
-  $name=basename((string)($resource['fileName']??'dokumen'));
-  $name=preg_replace('/[\\r\\n"\\\\]/','_',$name);
-  $mime=(string)($resource['mimeType']??'application/octet-stream');
-  if(!preg_match('#^[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+$#',$mime)) $mime='application/octet-stream';
-  $d['libraryResources'][$resourceIndex]['downloadCount']=(int)($resource['downloadCount']??0)+1;
-  saveState($pdo,$d);
-  header('Content-Type: '.$mime);
-  header('Content-Length: '.strlen($binary));
-  header('Content-Disposition: attachment; filename="'.$name.'"; filename*=UTF-8\'\''.rawurlencode($name));
-  header('X-Content-Type-Options: nosniff');
-  echo $binary;
-  exit;
-}
 if($path==='/auth/credentials' && $method==='POST') {
   $username=strtolower(trim((string)($b['username']??'')));
   $currentPassword=(string)($b['currentPassword']??'');
@@ -127,6 +100,76 @@ out(['user'=>$u]); }
 if($path==='/public/frontpage' && $method==='GET') { $articles=array_values(array_filter($d['articles'],fn($a)=>($a['status']??'')==='published'));usort($articles,fn($a,$b)=>strcmp($b['publishedAt']??'',$a['publishedAt']??''));$ann=array_slice(array_values(array_filter($d['notifications'],fn($n)=>($n['targetRole']??'')==='semua')),0,6);out(['tahunAkademikAktif'=>$d['tahunAkademikAktif'],'stats'=>['totalMahasiswa'=>count($d['students']),'totalDosen'=>count($d['lecturers']),'totalMataKuliah'=>count($d['courses']),'totalProdi'=>count(array_filter($d['prodiList'],fn($p)=>(($p['status']??'')==='Aktif' && isAvailableProdi($p['nama']??''))))],'articles'=>$articles,'announcements'=>$ann]); }
 if($path==='/public/pmb' && $method==='POST') { $b['prodi']='Manajemen Pendidikan Islam (MPI)'; foreach(['nama','telepon','asalSekolah','prodi'] as $k)if(trim($b[$k]??'')==='')out(['error'=>'Nama, telepon, asal sekolah, dan program studi wajib diisi.'],400);$n=count($d['pmbApplications'])+1;$a=$b;$a['id']='pmb-'.bin2hex(random_bytes(4));$a['noPendaftaran']='PMB-2026-'.str_pad((string)$n,4,'0',STR_PAD_LEFT);$a['statusSeleksi']='menunggu';$a['createdAt']=date(DATE_ATOM);$d['pmbApplications'][]=$a;array_unshift($d['notifications'],['id'=>'ntf-'.bin2hex(random_bytes(4)),'judul'=>'Pendaftar PMB Baru: '.$a['nama'],'pesan'=>$a['nama'].' mendaftar ke Prodi '.$a['prodi'].'.','prioritas'=>'akademik','targetRole'=>'dosen','pengirim'=>'Sistem PMB STIT Darul Ilmi','createdAt'=>date(DATE_ATOM),'readBy'=>[]]);saveState($pdo,$d);out(['application'=>$a],201); }
 $u=requireUser($pdo,$d);
+// Upload multipart: binary files live on disk, not inside the large MySQL JSON payload.
+if($path==='/library/upload' && $method==='POST') {
+  requireRole($u,['admin','dosen']);
+  $title=trim((string)($_POST['judul']??''));
+  $selectedProdi=trim((string)($_POST['prodi']??''));
+  $registeredProdi=array_values(array_filter(($d['prodiList']??[]),static fn($program)=>is_array($program)&&(($program['status']??'')==='Aktif')&&isAvailableProdi($program['nama']??'')));
+  $allowedNames=array_map(static fn($program)=>trim((string)($program['nama']??'')),$registeredProdi);
+  if($title===''||$selectedProdi===''||!in_array($selectedProdi,$allowedNames,true)) out(['error'=>'Judul dan Program Studi aktif wajib dipilih.'],400);
+  $upload=$_FILES['file']??null;
+  if(!is_array($upload)||($upload['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK) {
+    $code=(int)($upload['error']??UPLOAD_ERR_NO_FILE);
+    $message=$code===UPLOAD_ERR_INI_SIZE||$code===UPLOAD_ERR_FORM_SIZE?'Ukuran file melewati batas server.':($code===UPLOAD_ERR_NO_FILE?'Pilih berkas terlebih dahulu.':'Server gagal menerima berkas (kode '.$code.').');
+    out(['error'=>$message,'uploadError'=>$code],$code===UPLOAD_ERR_INI_SIZE||$code===UPLOAD_ERR_FORM_SIZE?413:400);
+  }
+  $size=(int)($upload['size']??0);
+  if($size<1||$size>50*1024*1024) out(['error'=>'Ukuran file harus lebih dari 0 dan maksimal 50 MB.'],413);
+  if(!is_uploaded_file((string)$upload['tmp_name'])) out(['error'=>'Sumber unggahan tidak valid.'],400);
+  $originalName=basename(str_replace('\\','/',(string)($upload['name']??'dokumen')));
+  $extension=strtolower(pathinfo($originalName,PATHINFO_EXTENSION));
+  $allowedExtensions=['pdf','doc','docx','txt'];
+  if(!in_array($extension,$allowedExtensions,true)) out(['error'=>'Format file harus PDF, DOC, DOCX, atau TXT.'],415);
+  $mime='application/octet-stream';
+  if(function_exists('finfo_open')) { $finfo=finfo_open(FILEINFO_MIME_TYPE); if($finfo) { $detected=finfo_file($finfo,(string)$upload['tmp_name']); if(is_string($detected)&&$detected!=='')$mime=$detected; finfo_close($finfo); } }
+  $resourceId=trim((string)($_POST['resourceId']??''));
+  $resourceIndex=null;
+  if($resourceId!=='') foreach(($d['libraryResources']??[]) as $index=>$resource) if(is_array($resource)&&($resource['id']??'')===$resourceId){$resourceIndex=$index;break;}
+  if($resourceId!==''&&$resourceIndex===null) out(['error'=>'Koleksi yang akan diperbarui tidak ditemukan.'],404);
+  $directory=dirname(__DIR__).'/storage/library';
+  if(!is_dir($directory)&&!mkdir($directory,0755,true)&&!is_dir($directory)) out(['error'=>'Folder penyimpanan perpustakaan tidak dapat dibuat.'],500);
+  $storedName='lib-'.bin2hex(random_bytes(16)).'.'.$extension;
+  $absolutePath=$directory.'/'.$storedName;
+  if(!move_uploaded_file((string)$upload['tmp_name'],$absolutePath)) out(['error'=>'Server gagal menyimpan berkas ke penyimpanan perpustakaan.'],500);
+  $oldPath=$resourceIndex!==null?(string)($d['libraryResources'][$resourceIndex]['filePath']??''):'';
+  $item=$resourceIndex!==null?$d['libraryResources'][$resourceIndex]:[];
+  $item=array_merge($item,[
+    'id'=>$resourceId!==''?$resourceId:newId('lib'),
+    'judul'=>$title,'penulis'=>trim((string)($_POST['penulis']??'')),
+    'kategori'=>(string)($_POST['kategori']??'Modul Kuliah'),'prodi'=>$selectedProdi,
+    'mataKuliahTerkait'=>array_values(array_filter(array_map('trim',(array)json_decode((string)($_POST['mataKuliahTerkait']??'[]'),true)))),
+    'tahunTerbit'=>(int)($_POST['tahunTerbit']??date('Y')),
+    'deskripsi'=>trim((string)($_POST['deskripsi']??'')),
+    'contentBody'=>(string)($_POST['contentBody']??''),
+    'fileName'=>$originalName,'fileType'=>strtoupper($extension),'fileSize'=>$size,
+    'fileSizeLabel'=>$size>=1048576?number_format($size/1048576,1).' MB':number_format(max(1,$size/1024),0).' KB',
+    'mimeType'=>$mime,'filePath'=>'storage/library/'.$storedName,
+    'uploadedBy'=>(string)($u['name']??$u['email']??''),'uploadedAt'=>date(DATE_ATOM),
+    'downloadCount'=>(int)($item['downloadCount']??0)
+  ]);
+  if($resourceIndex===null) { if(!isset($d['libraryResources'])||!is_array($d['libraryResources']))$d['libraryResources']=[]; array_unshift($d['libraryResources'],$item); }
+  else $d['libraryResources'][$resourceIndex]=$item;
+  try { saveState($pdo,$d); }
+  catch(Throwable $e) { @unlink($absolutePath); error_log('[SIAKAD LIBRARY SAVE] '.$e->getMessage()); out(['error'=>'Berkas tersimpan sementara, tetapi metadata gagal disimpan ke database.','diagnosticId'=>'LIBRARY_METADATA_SAVE_FAILED'],500); }
+  if($oldPath!==''&&$oldPath!==$item['filePath']) { $oldAbsolute=dirname(__DIR__).'/'.ltrim($oldPath,'/'); if(is_file($oldAbsolute))@unlink($oldAbsolute); }
+  out(['resource'=>$item,'message'=>'Berkas perpustakaan berhasil diunggah.'],201);
+}
+if(preg_match('#^/library/([^/]+)/download$#',$path,$downloadMatch) && $method==='GET') {
+  $resourceId=urldecode($downloadMatch[1]); $resource=null;
+  foreach(($d['libraryResources']??[]) as $index=>$row) if(is_array($row)&&($row['id']??'')===$resourceId){$resource=$row;$resourceIndex=$index;break;}
+  if(!$resource) out(['error'=>'Dokumen perpustakaan tidak ditemukan.'],404);
+  $binary=''; $filePath=(string)($resource['filePath']??'');
+  if($filePath!=='') { $absolute=dirname(__DIR__).'/'.ltrim($filePath,'/'); if(!is_file($absolute)||!is_readable($absolute))out(['error'=>'Berkas fisik tidak ditemukan di penyimpanan.'],404); $binary=file_get_contents($absolute); }
+  else { $encoded=(string)($resource['fileBase64']??''); if($encoded!=='')$binary=base64_decode($encoded,true); }
+  if(!is_string($binary)) out(['error'=>'Data berkas perpustakaan rusak.'],500);
+  $name=basename((string)($resource['fileName']??'dokumen')); $name=preg_replace('/[\r\n"\\\\]/','_',$name);
+  $mime=(string)($resource['mimeType']??'application/octet-stream'); if(!preg_match('#^[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+$#',$mime))$mime='application/octet-stream';
+  $d['libraryResources'][$resourceIndex]['downloadCount']=(int)($resource['downloadCount']??0)+1; saveState($pdo,$d);
+  header('Content-Type: '.$mime); header('Content-Length: '.strlen($binary));
+  header('Content-Disposition: attachment; filename="'.$name.'"; filename*=UTF-8\'\''.rawurlencode($name));
+  header('X-Content-Type-Options: nosniff'); echo $binary; exit;
+}
 // ---- Template laporan: versi baru diarsipkan tanpa menimpa versi terdahulu ----
 if($path==='/report-templates' && $method==='GET') {
   $rows=is_array($d['reportTemplates']??null)?$d['reportTemplates']:[];
