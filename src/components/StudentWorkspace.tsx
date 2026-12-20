@@ -20,6 +20,7 @@ import type {
   KrsRecord,
   Lecturer,
   LibraryResource,
+  AssignmentSubmission,
   Student,
   StudyProgram,
   TuitionPayment,
@@ -34,6 +35,7 @@ import { apiFetch, setAuthToken } from '../utils/apiClient';
 import { exportReceiptPdf, exportTranscriptPdf } from '../utils/exportReports';
 import { CascadingAddressInput } from './CascadingAddressInput';
 import { OnlineLibraryPanel } from './OnlineLibraryPanel';
+import { AssignmentPanel } from './AssignmentPanel';
 import { PhotoUploadField, processProfilePhotoFile } from './PhotoUploadField';
 import { ReportCenterPanel, exportKrsUsingActiveTemplate } from './ReportCenterPanel';
 
@@ -61,6 +63,7 @@ interface StudentWorkspaceProps {
   grades: GradeRecord[];
   payments: TuitionPayment[];
   libraryResources: LibraryResource[];
+  assignmentSubmissions: AssignmentSubmission[];
   onViewLecturer: (lecturer: Lecturer) => void;
   onRefresh: () => Promise<void>;
 }
@@ -90,6 +93,7 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
   grades,
   payments,
   libraryResources,
+  assignmentSubmissions,
   onViewLecturer,
   onRefresh,
 }) => {
@@ -1308,6 +1312,16 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
             </div>
           )}
         </div>
+      )}
+
+      {activeTab === 'tugas' && (
+        <AssignmentPanel
+          role="mahasiswa"
+          student={student}
+          courses={currentKrs?.status === 'disetujui' ? enrolledCourses : []}
+          submissions={assignmentSubmissions}
+          onRefresh={onRefresh}
+        />
       )}
 
       {activeTab === 'perpustakaan' && (
