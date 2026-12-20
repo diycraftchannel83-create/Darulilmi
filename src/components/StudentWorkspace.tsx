@@ -43,6 +43,7 @@ export type StudentTab =
   | 'ringkasan'
   | 'laporan'
   | 'krs'
+  | 'tugas'
   | 'jadwal'
   | 'transkrip'
   | 'ektm'
