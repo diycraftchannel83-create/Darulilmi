@@ -32,7 +32,18 @@ function requireAvailableProdi(array $item, string $key): void {
   $name=$key==='prodiList'?($item['nama']??''):($item['prodi']??'');
   if(!isAvailableProdi($name)) out(['error'=>'Saat ini STIT Darul Ilmi hanya membuka Program Studi Manajemen Pendidikan Islam (MPI).'],400);
 }
-$method=$_SERVER['REQUEST_METHOD']??'GET'; $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)?:'/'; $path=preg_replace('#^.*/api(?=/|$)#','',$path); if($path==='')$path='/'; $d=state($pdo);
+$method=strtoupper((string)($_SERVER['REQUEST_METHOD']??'GET'));
+$requestPath=parse_url((string)($_SERVER['REQUEST_URI']??'/'),PHP_URL_PATH)?:'/';
+// Normalize requests whether the host forwards /api/* directly or includes the PHP front controller.
+$scriptPath=parse_url((string)($_SERVER['SCRIPT_NAME']??''),PHP_URL_PATH)?:'';
+$pathInfo=parse_url((string)($_SERVER['PATH_INFO']??''),PHP_URL_PATH)?:'';
+$path=$pathInfo!==''?$pathInfo:$requestPath;
+if($scriptPath!=='' && str_starts_with($path,$scriptPath)) $path=substr($path,strlen($scriptPath));
+$path=preg_replace('#^.*/api(?=/|$)#','',$path);
+$path='/'.ltrim((string)$path,'/');
+$path=preg_replace('#/+#','/',$path);
+if($path!=='/') $path=rtrim($path,'/');
+$d=state($pdo);
  // Migrasi satu kali sesuai instruksi administrator: seluruh tagihan lama dikembalikan ke status belum dibayar.
  // Penanda disimpan di payload agar reset tidak terulang pada request berikutnya.
  if(empty($d['paymentsResetToUnpaid20261211'])) {
