@@ -17,7 +17,8 @@ export function getAuthToken(): string | null {
 
 export async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
-  if (!headers.has('Content-Type') && options.body) {
+  const isMultipart = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (!headers.has('Content-Type') && options.body && !isMultipart) {
     headers.set('Content-Type', 'application/json');
   }
   const token = getAuthToken();
