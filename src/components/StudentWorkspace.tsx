@@ -1317,7 +1317,6 @@ export const StudentWorkspace: React.FC<StudentWorkspaceProps> = ({
       {activeTab === 'tugas' && (
         <AssignmentPanel
           role="mahasiswa"
-          student={student}
           courses={currentKrs?.status === 'disetujui' ? enrolledCourses : []}
           submissions={assignmentSubmissions}
           onRefresh={onRefresh}
