@@ -20,6 +20,7 @@ import type {
   Lecturer,
   LecturerEducation,
   LibraryResource,
+  AssignmentSubmission,
   PmbApplication,
   Student,
   StudyProgram,
@@ -29,6 +30,7 @@ import { exportKrsUsingActiveTemplate } from './ReportCenterPanel';
 import { apiFetch, setAuthToken } from '../utils/apiClient';
 import { CascadingAddressInput } from './CascadingAddressInput';
 import { OnlineLibraryPanel } from './OnlineLibraryPanel';
+import { AssignmentPanel } from './AssignmentPanel';
 import { PhotoUploadField, processProfilePhotoFile } from './PhotoUploadField';
 import { PmbViewerPanel } from './PmbViewerPanel';
 import { ReportCenterPanel } from './ReportCenterPanel';
@@ -38,6 +40,7 @@ export type LecturerTab =
   | 'laporan'
   | 'validasi_krs'
   | 'input_nilai'
+  | 'tugas'
   | 'jadwal'
   | 'perpustakaan'
   | 'pmb'
@@ -56,6 +59,7 @@ interface LecturerWorkspaceProps {
   krsList: KrsRecord[];
   grades: GradeRecord[];
   libraryResources: LibraryResource[];
+  assignmentSubmissions: AssignmentSubmission[];
   pmbApplications: PmbApplication[];
   onViewStudent: (student: Student) => void;
   onRefresh: () => Promise<void>;
@@ -97,6 +101,7 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
   krsList,
   grades,
   libraryResources,
+  assignmentSubmissions,
   pmbApplications,
   onViewStudent,
   onRefresh,
@@ -905,6 +910,15 @@ export const LecturerWorkspace: React.FC<LecturerWorkspaceProps> = ({
             </table>
           </div>
         </div>
+      )}
+
+      {activeTab === 'tugas' && (
+        <AssignmentPanel
+          role="dosen"
+          courses={myCourses}
+          submissions={assignmentSubmissions}
+          onRefresh={onRefresh}
+        />
       )}
 
       {activeTab === 'perpustakaan' && (
