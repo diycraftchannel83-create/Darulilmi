@@ -163,10 +163,24 @@ if(preg_match('#^/library/([^/]+)/download$#',$path,$downloadMatch) && $method==
   if($filePath!=='') { $absolute=dirname(__DIR__).'/'.ltrim($filePath,'/'); if(!is_file($absolute)||!is_readable($absolute))out(['error'=>'Berkas fisik tidak ditemukan di penyimpanan.'],404); $binary=file_get_contents($absolute); }
   else { $encoded=(string)($resource['fileBase64']??''); if($encoded!=='')$binary=base64_decode($encoded,true); }
   if(!is_string($binary)) out(['error'=>'Data berkas perpustakaan rusak.'],500);
-  $name=basename((string)($resource['fileName']??'dokumen')); $name=preg_replace('/[\r\n"\\\\]/','_',$name);
-  $mime=(string)($resource['mimeType']??'application/octet-stream'); if(!preg_match('#^[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+$#',$mime))$mime='application/octet-stream';
+  $name=basename((string)($resource['fileName']??'dokumen'));
+  $name=preg_replace('/[\r\n"\\\\]/','_',$name);
+  // Repair legacy records whose PDF was stored with a TXT/incorrect MIME label.
+  $isPdf=str_starts_with($binary,'%PDF-');
+  $extension=strtolower(pathinfo($name,PATHINFO_EXTENSION));
+  if($isPdf) {
+    if($extension!=='pdf') $name=pathinfo($name,PATHINFO_FILENAME).'.pdf';
+    $mime='application/pdf';
+  } else {
+    $mime=(string)($resource['mimeType']??'');
+    if(!preg_match('#^[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+$#',$mime)||$mime==='application/octet-stream') {
+      $mime='application/octet-stream';
+      if(function_exists('finfo_open')) { $finfo=finfo_open(FILEINFO_MIME_TYPE); if($finfo) { $detected=finfo_buffer($finfo,$binary); if(is_string($detected)&&$detected!=='')$mime=$detected; finfo_close($finfo); } }
+    }
+  }
   $d['libraryResources'][$resourceIndex]['downloadCount']=(int)($resource['downloadCount']??0)+1; saveState($pdo,$d);
-  header('Content-Type: '.$mime); header('Content-Length: '.strlen($binary));
+  header('Content-Type: '.$mime);
+  header('Content-Length: '.strlen($binary));
   header('Content-Disposition: attachment; filename="'.$name.'"; filename*=UTF-8\'\''.rawurlencode($name));
   header('X-Content-Type-Options: nosniff'); echo $binary; exit;
 }
