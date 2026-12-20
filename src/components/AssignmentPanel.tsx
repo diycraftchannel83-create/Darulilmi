@@ -1,11 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Download, FileUp, ClipboardList, RefreshCw } from 'lucide-react';
-import type { AssignmentSubmission, Course, Student } from '../types/siakad';
+import type { AssignmentSubmission, Course } from '../types/siakad';
 import { apiFetch, getAuthToken } from '../utils/apiClient';
 
 interface AssignmentPanelProps {
   role: 'mahasiswa' | 'dosen';
-  student?: Student | null;
   courses: Course[];
   submissions: AssignmentSubmission[];
   onRefresh: () => Promise<void>;
@@ -13,7 +12,7 @@ interface AssignmentPanelProps {
 
 const formatSize = (bytes: number) => bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
 
-export const AssignmentPanel: React.FC<AssignmentPanelProps> = ({ role, student, courses, submissions, onRefresh }) => {
+export const AssignmentPanel: React.FC<AssignmentPanelProps> = ({ role, courses, submissions, onRefresh }) => {
   const [courseId, setCourseId] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -21,7 +20,7 @@ export const AssignmentPanel: React.FC<AssignmentPanelProps> = ({ role, student,
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
-  const courseOptions = useMemo(() => courses.filter((course) => role === 'mahasiswa' || true), [courses, role]);
+  const courseOptions = useMemo(() => courses, [courses]);
   const selectedCourse = courseOptions.find((course) => course.id === courseId) || courseOptions[0];
 
   const upload = async (event: React.FormEvent) => {
